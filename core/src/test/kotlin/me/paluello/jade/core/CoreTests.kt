@@ -93,7 +93,7 @@ class JadeServerClientTests {
     }
 
     @Test fun unauthorizedIsMapped() = runTest {
-        val client = JadeServerClient("http://nas:8484", "t", transport(401, """{"error":{"code":"unauthorized","message":"no"}}"""))
+        val client = JadeServerClient("http://nas:8484", "t", transport(401, """{"error":{"code":"invalid_token","message":"no"}}"""))
         try { client.summary(); fail() } catch (e: JadeServerError) { assertEquals(JadeServerError.Unauthorized, e) }
     }
 
