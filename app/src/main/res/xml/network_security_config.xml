@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Jellyfin and Jade-Server often run at home without HTTPS, like on iPhone (NSAllowsArbitraryLoads). -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

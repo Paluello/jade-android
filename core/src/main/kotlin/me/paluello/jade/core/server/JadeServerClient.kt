@@ -1,0 +1,253 @@
+package me.paluello.jade.core.server
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.serializer
+import me.paluello.jade.core.http.HttpRequest
+import me.paluello.jade.core.http.HttpTransport
+import me.paluello.jade.core.http.buildUrl
+import me.paluello.jade.core.jellyfin.JellyfinError
+import me.paluello.jade.core.jellyfin.ServerAddress
+import java.net.URI
+import java.time.temporal.ChronoUnit
+
+sealed class JadeServerError(message: String) : Exception(message) {
+    object InvalidAddress : JadeServerError("invalid address")
+    /** Nothing answers at that address. */
+    object Unreachable : JadeServerError("unreachable")
+    /** Something answers, but it is not a Jade-Server. */
+    object NotJadeServer : JadeServerError("not jade-server")
+    /** The saved access is no longer valid: connect again. */
+    object Unauthorized : JadeServerError("unauthorized")
+    class Api(val code: String, val apiMessage: String) : JadeServerError("$code: $apiMessage")
+    object Decoding : JadeServerError("decoding")
+
+    /** Message shown to the person, in Italian. */
+    val italian: String
+        get() = when (this) {
+            InvalidAddress -> "L'indirizzo non è valido."
+            Unreachable -> "Non trovo Jade-Server a quell'indirizzo. Controlla che sia acceso e che il telefono sia nella stessa rete."
+            NotJadeServer -> "A quell'indirizzo risponde qualcosa, ma non è Jade-Server."
+            Unauthorized -> "Jade-Server non riconosce il tuo accesso a Jellyfin. Esci e rientra in Jade, poi riprova."
+            is Api -> ITALIAN[code] ?: apiMessage
+            Decoding -> "Jade-Server ha risposto in un formato inatteso. Forse va aggiornato."
+        }
+
+    companion object {
+        private val ITALIAN = mapOf(
+            "jellyfin_unreachable" to "Jade-Server non riesce a raggiungere Jellyfin.",
+            "catalog_unavailable" to "MusicBrainz non risponde in questo momento. Riprova tra poco.",
+            "not_found" to "Non trovato.",
+            "no_edition" to "Questo album non ha edizioni da scaricare.",
+            "no_tracks" to "Questa edizione non ha l'elenco dei brani su MusicBrainz.",
+            "invalid_state" to "Questa azione non è più possibile: la richiesta è cambiata nel frattempo.",
+            "unknown_candidate" to "Questa copia non è più disponibile.",
+            "busy" to "L'album si sta spostando nella libreria, riprova tra un momento.",
+            "admin_only" to "Solo un amministratore di Jellyfin può farlo.",
+            "no_seed" to "Scegli un brano, un album o un artista.",
+        )
+    }
+}
+
+/** Italian message for any error from Jade-Server calls. */
+val Throwable.jadeServerMessage: String get() = (this as? JadeServerError)?.italian ?: (message ?: "Errore sconosciuto")
+
+internal val serverJson = Json {
+    ignoreUnknownKeys = true
+    coerceInputValues = true
+    explicitNulls = false
+}
+
+/** Client for the Jade-Server API (`/api/v1`). */
+class JadeServerClient(
+    val baseUrl: String,
+    val token: String? = null,
+    private val transport: HttpTransport,
+    private val timeoutSeconds: Long = 45,
+) {
+    constructor(link: JadeServerLink, transport: HttpTransport) : this(link.baseUrl, link.token, transport)
+
+    // region Requests
+
+    private fun request(method: String, path: String, query: List<Pair<String, String>> = emptyList(), body: ByteArray? = null): HttpRequest {
+        val headers = mutableMapOf("Accept" to "application/json")
+        if (token != null) headers["Authorization"] = "Bearer $token"
+        if (body != null) headers["Content-Type"] = "application/json"
+        return HttpRequest(method, buildUrl(baseUrl, "api/v1/$path", query), headers, body, timeoutSeconds)
+    }
+
+    private suspend fun send(request: HttpRequest): ByteArray {
+        val response = try {
+            transport.send(request)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw JadeServerError.Unreachable
+        }
+        if (response.status in 200..299) return response.body
+        val body = runCatching { serverJson.decodeFromString(ApiErrorBody.serializer(), response.text) }.getOrNull()
+        if (body != null) {
+            if (response.status == 401 && body.error.code in setOf("invalid_token", "not_signed_in")) throw JadeServerError.Unauthorized
+            throw JadeServerError.Api(body.error.code, body.error.message)
+        }
+        throw if (response.status == 401) JadeServerError.Unauthorized else JadeServerError.NotJadeServer
+    }
+
+    private fun <T> decode(serializer: KSerializer<T>, data: ByteArray): T = try {
+        serverJson.decodeFromString(serializer, data.decodeToString())
+    } catch (e: Exception) {
+        throw JadeServerError.Decoding
+    }
+
+    private suspend inline fun <reified T> get(path: String, query: List<Pair<String, String>> = emptyList()): T =
+        decode(serializer<T>(), send(request("GET", path, query)))
+
+    private suspend inline fun <reified T> post(path: String, json: JsonObject? = null): T =
+        decode(serializer<T>(), send(request("POST", path, body = (json ?: JsonObject(emptyMap())).toString().encodeToByteArray())))
+
+    // endregion
+
+    suspend fun health(): ServerHealth {
+        val health: ServerHealth = try {
+            get("health")
+        } catch (e: JadeServerError.Decoding) {
+            throw JadeServerError.NotJadeServer
+        }
+        if (health.name != "Jade-Server") throw JadeServerError.NotJadeServer
+        return health
+    }
+
+    /** Signs in with the Jellyfin session the app already has: no password to type. */
+    suspend fun signIn(jellyfinToken: String): JadeServerLink {
+        val response: LoginResponse = post("auth/jellyfin", buildJsonObject { put("token", jellyfinToken) })
+        return JadeServerLink(baseUrl, response.token, response.user)
+    }
+
+    suspend fun searchAlbums(query: String): List<CatalogAlbum> =
+        get<SearchAlbumsResponse>("catalog/search", listOf("q" to query, "type" to "album")).albums
+
+    suspend fun searchArtists(query: String): List<CatalogArtist> =
+        get<SearchArtistsResponse>("catalog/search", listOf("q" to query, "type" to "artist")).artists
+
+    suspend fun searchSongs(query: String): List<CatalogSong> =
+        get<SearchTracksResponse>("catalog/search", listOf("q" to query, "type" to "track")).tracks
+
+    suspend fun artist(id: String): CatalogArtistDetail = get("catalog/artists/$id")
+    suspend fun album(id: String): CatalogAlbumDetail = get("catalog/albums/$id")
+
+    suspend fun requestAlbum(releaseGroupId: String, releaseId: String?): CreateRequestResponse =
+        post("requests", buildJsonObject {
+            put("releaseGroupId", releaseGroupId)
+            if (releaseId != null) put("releaseId", releaseId)
+        })
+
+    suspend fun requests(): List<AlbumRequest> = get<RequestList>("requests").requests
+    suspend fun request(id: Int): AlbumRequest = get("requests/$id")
+    suspend fun summary(): RequestSummary = get("requests/summary")
+    suspend fun approve(id: Int): AlbumRequest = post("requests/$id/approve")
+
+    suspend fun reject(id: Int, reason: String?, tryAnother: Boolean): AlbumRequest =
+        post("requests/$id/reject", buildJsonObject {
+            put("tryAnother", tryAnother)
+            if (!reason.isNullOrEmpty()) put("reason", reason)
+        })
+
+    suspend fun pick(id: Int, candidateId: Int): AlbumRequest = post("requests/$id/pick", buildJsonObject { put("candidateId", candidateId) })
+    suspend fun retry(id: Int): AlbumRequest = post("requests/$id/retry")
+    suspend fun cancel(id: Int): AlbumRequest = decode(AlbumRequest.serializer(), send(request("DELETE", "requests/$id")))
+
+    /** Sends finished plays (at most 1,000 at a time). The server ignores ones it already has. */
+    suspend fun sendPlays(plays: List<PlayUpload>): Int {
+        val body = buildJsonArray {
+            for (p in plays) add(buildJsonObject {
+                put("trackId", p.trackId)
+                put("startedAt", p.startedAt.truncatedTo(ChronoUnit.SECONDS).toString())
+                put("secondsPlayed", p.secondsPlayed)
+                put("durationSeconds", p.durationSeconds)
+                put("skipped", p.skipped)
+                put("source", p.source)
+            })
+        }
+        return decode(PlaysAccepted.serializer(), send(request("POST", "plays", body = body.toString().encodeToByteArray()))).accepted
+    }
+
+    // region Suggestions
+
+    suspend fun forYou(limit: Int = 50): SuggestionList = get("suggestions/for-you", listOf("limit" to limit.toString()))
+    suspend fun rediscover(limit: Int = 30): SuggestionList = get("suggestions/rediscover", listOf("limit" to limit.toString()))
+
+    /** A radio from a song, an album or an artist (by name); give one of them. */
+    suspend fun radio(trackId: String? = null, albumId: String? = null, artist: String? = null, limit: Int = 50): SuggestionList {
+        val query = mutableListOf("limit" to limit.toString())
+        if (trackId != null) query += "trackId" to trackId
+        if (albumId != null) query += "albumId" to albumId
+        if (artist != null) query += "artist" to artist
+        return get("suggestions/radio", query)
+    }
+
+    /** [kind] is "track", "album" or "artist"; [key] is the song or album id, or the artist's name. */
+    suspend fun hide(kind: String, key: String, label: String) {
+        send(request("POST", "suggestions/hidden", body = buildJsonObject {
+            put("kind", kind); put("key", key); put("label", label)
+        }.toString().encodeToByteArray()))
+    }
+
+    suspend fun unhide(kind: String, key: String) {
+        send(request("DELETE", "suggestions/hidden", listOf("kind" to kind, "key" to key)))
+    }
+
+    suspend fun hidden(): List<HiddenSuggestion> = get<HiddenList>("suggestions/hidden").items
+    suspend fun libraryHealth(): LibraryHealth = get("library/health")
+
+    /** Starts reading the library again now (administrators only). */
+    suspend fun indexLibrary() { send(request("POST", "library/index", body = "{}".encodeToByteArray())) }
+
+    suspend fun playsSummary(): PlaysSummary = get("plays/summary")
+
+    // endregion
+
+    companion object {
+        const val DEFAULT_PORT = 8484
+
+        /** Where Jade-Server probably is: the same machine as Jellyfin, port 8484. */
+        fun guesses(nearJellyfin: String): List<String> {
+            val host = try { URI(nearJellyfin).host } catch (e: Exception) { null }
+            if (host.isNullOrEmpty()) return emptyList()
+            val h = if (host.contains(":") && !host.startsWith("[")) "[$host]" else host
+            return listOf("http://$h:$DEFAULT_PORT", "https://$h:$DEFAULT_PORT")
+        }
+
+        /** Base URLs to try for what the person typed. Without a port, 8484 is tried after the plain address. */
+        fun candidates(input: String): List<String> {
+            val parsed = try { ServerAddress.candidates(input) } catch (e: JellyfinError) { throw JadeServerError.InvalidAddress }
+            val result = mutableListOf<String>()
+            for (url in parsed) {
+                val uri = URI(url)
+                if (uri.port < 0) {
+                    val path = uri.rawPath ?: ""
+                    val h = if (uri.host.contains(":") && !uri.host.startsWith("[")) "[${uri.host}]" else uri.host
+                    result += "${uri.scheme}://$h:$DEFAULT_PORT$path"
+                }
+                result += url
+            }
+            // Without a scheme ServerAddress puts https first; at home Jade-Server is usually plain http.
+            return result.filter { it.startsWith("http://") } + result.filter { !it.startsWith("http://") }
+        }
+
+        /** The first address that answers as a Jade-Server, with its health. */
+        suspend fun find(among: List<String>, transport: HttpTransport, timeoutSeconds: Long = 3): Pair<String, ServerHealth>? {
+            for (url in among) {
+                val client = JadeServerClient(url, transport = transport, timeoutSeconds = timeoutSeconds)
+                val health = try { client.health() } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+                if (health != null) return url to health
+            }
+            return null
+        }
+    }
+}
+

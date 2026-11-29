@@ -1,0 +1,338 @@
+package me.paluello.jade.core.server
+
+import kotlinx.serialization.Serializable
+import java.time.Instant
+import java.time.OffsetDateTime
+
+/** `GET /api/v1/health`: answered without signing in, it is how the app recognises a Jade-Server. */
+@Serializable
+data class ServerHealth(
+    val name: String = "",
+    val version: String = "",
+    val jellyfin: String = "",
+    val slskd: String = "",
+    /** Where the server looks for copies. Missing on servers before 1.1. */
+    val sources: List<Source>? = null,
+) {
+    @Serializable
+    data class Source(val id: String, val name: String, val ok: Boolean)
+
+    val jellyfinOk: Boolean get() = jellyfin == "ok"
+    val slskdOk: Boolean get() = slskd == "ok"
+}
+
+@Serializable
+data class ServerUser(val id: String, val name: String, val isAdmin: Boolean = false)
+
+/** A saved connection to Jade-Server. */
+@Serializable
+data class JadeServerLink(val baseUrl: String, val token: String, val user: ServerUser)
+
+@Serializable
+internal data class LoginResponse(val token: String, val user: ServerUser)
+
+/** An album in the MusicBrainz catalog (a "release group"). */
+@Serializable
+data class CatalogAlbum(
+    val id: String,
+    val title: String,
+    val artist: String = "",
+    val artistId: String? = null,
+    val year: Int? = null,
+    val type: String? = null,
+    val secondaryTypes: List<String>? = null,
+    val coverUrl: String? = null,
+    val inLibrary: Boolean? = null,
+    val requestId: Int? = null,
+    val requestState: String? = null,
+) {
+    val isRequested: Boolean get() = requestId != null
+    /** "Album", "EP · Live", ... */
+    val kind: String get() = (listOfNotNull(type) + (secondaryTypes ?: emptyList())).joinToString(" · ")
+}
+
+@Serializable
+data class CatalogArtist(
+    val id: String,
+    val name: String,
+    val disambiguation: String? = null,
+    val country: String? = null,
+    val imageUrl: String? = null,
+)
+
+@Serializable
+data class CatalogTrack(
+    val disc: Int = 1,
+    val position: Int = 0,
+    val title: String = "",
+    val lengthMs: Int? = null,
+    val artist: String? = null,
+) {
+    val durationSeconds: Double? get() = lengthMs?.let { it / 1000.0 }
+}
+
+@Serializable
+data class Edition(
+    val id: String,
+    val title: String = "",
+    val date: String? = null,
+    val country: String? = null,
+    val status: String? = null,
+    val disambiguation: String? = null,
+    val formats: List<String>? = null,
+    val trackCount: Int = 0,
+    val tracks: List<CatalogTrack> = emptyList(),
+) {
+    /** "2024 · GB · CD · 11 brani" */
+    val summary: String
+        get() {
+            val parts = mutableListOf<String>()
+            if (date != null && date.length >= 4) parts += date.take(4)
+            if (country != null) parts += country
+            if (!formats.isNullOrEmpty()) parts += formats.joinToString("+")
+            parts += "$trackCount brani"
+            if (disambiguation != null) parts += disambiguation
+            return parts.joinToString(" · ")
+        }
+}
+
+@Serializable
+data class CatalogAlbumDetail(
+    val id: String,
+    val title: String,
+    val artist: String = "",
+    val year: Int? = null,
+    val coverUrl: String? = null,
+    val editions: List<Edition> = emptyList(),
+    val defaultEditionId: String? = null,
+    val inLibrary: Boolean? = null,
+    val requestId: Int? = null,
+) {
+    val defaultEdition: Edition? get() = editions.firstOrNull { it.id == defaultEditionId } ?: editions.firstOrNull()
+}
+
+@Serializable
+data class CatalogArtistDetail(
+    val id: String,
+    val name: String,
+    val imageUrl: String? = null,
+    val albums: List<CatalogAlbum> = emptyList(),
+)
+
+@Serializable internal data class SearchAlbumsResponse(val albums: List<CatalogAlbum> = emptyList())
+@Serializable internal data class SearchArtistsResponse(val artists: List<CatalogArtist> = emptyList())
+@Serializable internal data class SearchTracksResponse(val tracks: List<CatalogSong> = emptyList())
+
+/** A song from the catalog, with the album it comes from (the one to request). */
+@Serializable
+data class CatalogSong(
+    val id: String,
+    val title: String,
+    val artist: String = "",
+    val lengthMs: Int? = null,
+    val album: CatalogAlbum,
+) {
+    val durationSeconds: Double? get() = lengthMs?.let { it / 1000.0 }
+}
+
+/** One copy of the album found in one of the server's sources. */
+@Serializable
+data class RequestCandidate(
+    val id: Int,
+    val source: String? = null,
+    val sourceName: String? = null,
+    val username: String = "",
+    val folder: String = "",
+    val format: String = "",
+    val trackCount: Int = 0,
+    val sizeBytes: Long = 0,
+    val score: Double = 0.0,
+    val autoOk: Boolean = false,
+    val status: String = "",
+) {
+    /** Where the copy comes from, in one short line. */
+    val origin: String
+        get() {
+            val name = sourceName ?: "Server"
+            return if (username.isEmpty()) name else "$name · $username"
+        }
+}
+
+@Serializable
+data class RequestChecks(
+    val tracksMatch: Boolean? = null,
+    val durationsOk: Boolean? = null,
+    val tagged: Boolean? = null,
+    val cover: Boolean? = null,
+    val jellyfinRefreshed: Boolean? = null,
+)
+
+@Serializable
+data class AlbumRequest(
+    val id: Int,
+    val user: Owner = Owner(""),
+    val state: String,
+    val releaseGroupId: String = "",
+    val releaseId: String = "",
+    val artist: String = "",
+    val title: String = "",
+    val year: Int? = null,
+    val trackCount: Int = 0,
+    val coverUrl: String? = null,
+    val stepDetail: String? = null,
+    val progress: Double? = null,
+    val errorCode: String? = null,
+    val errorMessage: String? = null,
+    val checks: RequestChecks? = null,
+    val rejectReason: String? = null,
+    val createdAt: String? = null,
+    val updatedAt: String? = null,
+    val finishedAt: String? = null,
+    val source: RequestCandidate? = null,
+    val candidates: List<RequestCandidate>? = null,
+    val tracks: List<CatalogTrack>? = null,
+) {
+    @Serializable
+    data class Owner(val id: String, val name: String? = null)
+
+    enum class State(val raw: String) {
+        QUEUED("queued"), SEARCHING("searching"), DOWNLOADING("downloading"), VERIFYING("verifying"),
+        IMPORTING("importing"), REFRESHING("refreshing"), NEEDS_PICK("needs_pick"),
+        AWAITING_APPROVAL("awaiting_approval"), APPROVED("approved"), REJECTED("rejected"),
+        FAILED("failed"), CANCELLED("cancelled"), UNKNOWN("unknown"),
+    }
+
+    val status: State get() = State.entries.firstOrNull { it.raw == state } ?: State.UNKNOWN
+
+    /** The server is still working on it. */
+    val isWorking: Boolean
+        get() = status in setOf(State.QUEUED, State.SEARCHING, State.DOWNLOADING, State.VERIFYING, State.IMPORTING, State.REFRESHING)
+
+    val finishedDate: Instant? get() = (finishedAt ?: updatedAt)?.let(::parseDate)
+
+    companion object {
+        fun parseDate(string: String): Instant? = try {
+            OffsetDateTime.parse(string).toInstant()
+        } catch (e: Exception) {
+            try { Instant.parse(string) } catch (e: Exception) { null }
+        }
+    }
+}
+
+@Serializable internal data class RequestList(val requests: List<AlbumRequest> = emptyList())
+
+@Serializable
+data class CreateRequestResponse(val created: Boolean = false, val request: AlbumRequest)
+
+@Serializable
+data class RequestSummary(
+    val awaitingApproval: Int = 0,
+    val needsPick: Int = 0,
+    val active: Int = 0,
+    val failed: Int = 0,
+) {
+    /** Requests waiting for the person: the yellow number on the Requests tile. */
+    val needsYou: Int get() = awaitingApproval + needsPick
+}
+
+@Serializable
+internal data class ApiErrorBody(val error: Detail) {
+    @Serializable
+    data class Detail(val code: String, val message: String = "")
+}
+
+/** One play sent to Jade-Server: which song, when, for how long, and whether it was skipped. */
+data class PlayUpload(
+    val trackId: String,
+    val startedAt: Instant,
+    val secondsPlayed: Double,
+    val durationSeconds: Double?,
+    val skipped: Boolean,
+    val source: String = "jade-android",
+)
+
+@Serializable internal data class PlaysAccepted(val accepted: Int = 0)
+
+/** Why a song is suggested, as the server says it. [text] turns it into a short Italian sentence. */
+@Serializable
+data class SuggestionReason(
+    val kind: String = "",
+    val artist: String? = null,
+    val tag: String? = null,
+    val months: Int? = null,
+    val relation: String? = null,
+) {
+    /** One line under the song. Null when there is nothing worth saying (the song a radio starts from). */
+    val text: String?
+        get() = when (kind) {
+            "favorite" -> "Tra i tuoi brani piaciuti"
+            "top" -> artist?.let { "Ascolti spesso $it" } ?: "Lo ascolti spesso"
+            "similar" -> artist?.let { "Chi ascolta $it ascolta anche questo" }
+            "related" -> artist?.let {
+                when (relation) {
+                    "member of band", "subgroup", "is person" -> "Legato a $it"
+                    "collaboration" -> "Ha collaborato con $it"
+                    else -> "Collegato a $it"
+                }
+            }
+            "tags" -> if (artist != null && tag != null) "Come $artist: $tag" else artist?.let { "Simile a $it" }
+            "genre" -> tag?.let { "Perché ascolti $it" }
+            "rediscover" -> when {
+                months == null -> "Non lo ascolti da un po'"
+                months >= 12 -> "Non lo ascolti da più di un anno"
+                else -> "Non lo ascolti da $months mesi"
+            }
+            else -> null
+        }
+}
+
+@Serializable
+data class SuggestedTrack(
+    val trackId: String,
+    val name: String = "",
+    val artist: String = "",
+    val albumId: String? = null,
+    val because: SuggestionReason = SuggestionReason(),
+)
+
+@Serializable
+data class SuggestionList(val status: String = "ok", val tracks: List<SuggestedTrack> = emptyList()) {
+    /** "learning" when there aren't enough plays yet. */
+    val isLearning: Boolean get() = status == "learning"
+}
+
+/** `GET /library/health`: how much of the library is linked to MusicBrainz. */
+@Serializable
+data class LibraryHealth(
+    val tracks: Int = 0,
+    val linked: Linked = Linked(),
+    val artists: Artists = Artists(),
+    val unlinkedAlbums: List<UnlinkedAlbum> = emptyList(),
+    val indexedAt: String? = null,
+    val indexing: Boolean = false,
+) {
+    @Serializable data class Linked(val recording: Int = 0, val artist: Int = 0, val releaseGroup: Int = 0)
+    @Serializable data class Artists(val total: Int = 0, val profiled: Int = 0)
+    @Serializable data class UnlinkedAlbum(val album: String = "", val albumArtist: String = "", val tracks: Int = 0)
+
+    /** Share of songs whose artist is linked, from 0 to 1. */
+    val linkedShare: Double get() = if (tracks == 0) 0.0 else linked.artist.toDouble() / tracks
+}
+
+/** `GET /plays/summary`: the plays the server has received from the apps. */
+@Serializable
+data class PlaysSummary(
+    val total: Int = 0,
+    val counted: Int = 0,
+    val skipped: Int = 0,
+    val countedLast24h: Int = 0,
+    val lastPlayedAt: String? = null,
+)
+
+/** "Non mi interessa": something the person doesn't want suggested again. */
+@Serializable
+data class HiddenSuggestion(val kind: String, val key: String, val label: String = "") {
+    val id: String get() = "$kind:$key"
+}
+
+@Serializable internal data class HiddenList(val items: List<HiddenSuggestion> = emptyList())

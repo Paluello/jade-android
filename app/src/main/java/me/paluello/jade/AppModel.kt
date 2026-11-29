@@ -1,0 +1,527 @@
+package me.paluello.jade
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.LinkProperties
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.os.Build
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import me.paluello.jade.core.http.OkHttpTransport
+import me.paluello.jade.core.jellyfin.ClientIdentity
+import me.paluello.jade.core.jellyfin.DiscoveredServer
+import me.paluello.jade.core.jellyfin.JellyfinClient
+import me.paluello.jade.core.jellyfin.JellyfinError
+import me.paluello.jade.core.jellyfin.JellyfinSession
+import me.paluello.jade.core.jellyfin.JellyfinUrls
+import me.paluello.jade.core.jellyfin.Lyrics
+import me.paluello.jade.core.jellyfin.ServerDiscovery
+import me.paluello.jade.core.server.PlayUpload
+import me.paluello.jade.core.server.SuggestionList
+import me.paluello.jade.data.Album
+import me.paluello.jade.data.Artist
+import me.paluello.jade.data.Library
+import me.paluello.jade.data.LibrarySync
+import me.paluello.jade.data.JellyfinLibrarySource
+import me.paluello.jade.data.LyricsIndexer
+import me.paluello.jade.data.PlaylistSync
+import me.paluello.jade.data.SecretStore
+import me.paluello.jade.data.Settings
+import me.paluello.jade.data.StoredLyrics
+import me.paluello.jade.data.SyncKind
+import me.paluello.jade.data.SyncProgress
+import me.paluello.jade.data.Track
+import me.paluello.jade.data.seedDemoLibrary
+import me.paluello.jade.downloads.DownloadManager
+import me.paluello.jade.player.PlayerModel
+import me.paluello.jade.server.JadeServerModel
+import java.net.Inet4Address
+
+/** A page to open in the current tab, asked for from outside it (player, song menus). */
+sealed interface AppRoute {
+    data class AlbumPage(val id: String) : AppRoute
+    data class ArtistPage(val id: String) : AppRoute
+}
+
+/**
+ * App-wide state: the signed-in session, the local database and the background sync.
+ * The UI reads the library only from the database; sync failures never block it.
+ */
+class AppModel(private val context: Context) {
+    sealed interface Phase {
+        data object Starting : Phase
+        data object SignedOut : Phase
+        data class SignedIn(val library: Library) : Phase
+        data class Failed(val message: String) : Phase
+    }
+
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    var phase: Phase by mutableStateOf(Phase.Starting)
+        private set
+    var hasNetwork by mutableStateOf(true)
+        private set
+    private var serverUnreachable by mutableStateOf(false)
+    /** No network or the server can't be reached: the app shows what is on the device. */
+    val isOffline: Boolean get() = !hasNetwork || serverUnreachable
+    var isSyncing by mutableStateOf(false)
+        private set
+    var syncProgress by mutableStateOf<SyncProgress?>(null)
+        private set
+    var session by mutableStateOf<JellyfinSession?>(null)
+        private set
+    /** Songs with lyrics on the device (shown in Account). */
+    var lyricsCount by mutableStateOf(0)
+        private set
+    var pendingRoute by mutableStateOf<AppRoute?>(null)
+
+    val settings = Settings(context)
+    private val secrets = SecretStore(context)
+    val transport = OkHttpTransport()
+
+    val identity = ClientIdentity(
+        deviceName = Build.MODEL ?: "Android",
+        deviceId = settings.deviceId,
+        appVersion = BuildConfig.VERSION_NAME,
+    )
+
+    val player = PlayerModel(context, settings)
+    val downloads = DownloadManager(context)
+    /** The optional Jade-Server (album requests). The app works the same without it. */
+    val jadeServer = JadeServerModel(secrets, transport) { session }
+
+    val library: Library? get() = (phase as? Phase.SignedIn)?.library
+
+    private var syncJob: Job? = null
+    private var lyricsJob: Job? = null
+    private var reportJob: Job? = null
+    private var reportAgain = false
+    private var smartShuffleJob: Job? = null
+    private val lyricsCache = mutableMapOf<String, Lyrics?>()
+    private var started = false
+
+    /** Demo mode: a sample library, no server. For screenshots. */
+    var isDemo = false
+        private set
+
+    fun start(demo: Boolean) {
+        if (started) return
+        started = true
+        isDemo = demo
+        watchNetwork()
+        jadeServer.start()
+        player.onPlayFinished = { reportPlays() }
+        player.onNeedSuggestions = { refillSmartShuffle() }
+        player.onToggleLike = { player.current?.let { scope.launch { toggleFavorite(it) } } }
+        scope.launch {
+            if (demo) {
+                try {
+                    val library = Library.inMemory(context)
+                    library.seedDemoLibrary()
+                    session = JellyfinSession("https://demo.invalid", "demo", "demo", "mattia", "demo")
+                    phase = Phase.SignedIn(library)
+                    val tracks = library.dao.tracksOfAlbum("demo-al-bigthief")
+                    player.showPreview(tracks, 4, library.dao.album("demo-al-bigthief"))
+                } catch (e: Exception) {
+                    phase = Phase.Failed(e.message ?: "Errore")
+                }
+                return@launch
+            }
+            try {
+                val saved = loadSession()
+                if (saved != null) {
+                    session = saved
+                    val library = openLibrary(saved)
+                    phase = Phase.SignedIn(library)
+                    configurePlayer()
+                    downloads.start(library, saved)
+                    // Plays left open when the app was closed mid-song: close them before anything plays.
+                    runCatching { library.closeOpenPlays() }
+                    syncInBackground()
+                    reportPlays()
+                } else {
+                    phase = Phase.SignedOut
+                }
+            } catch (e: Exception) {
+                phase = Phase.Failed(e.message ?: "Errore")
+            }
+        }
+    }
+
+    /** The app came back to the foreground. */
+    fun onForeground() {
+        syncInBackground()
+        reportPlays()
+    }
+
+    private fun loadSession(): JellyfinSession? =
+        secrets.read(SESSION_KEY)?.let { runCatching { json.decodeFromString(JellyfinSession.serializer(), it) }.getOrNull() }
+
+    private suspend fun openLibrary(session: JellyfinSession): Library {
+        val library = Library.open(context)
+        library.claim("${session.serverId}/${session.userId}")
+        return library
+    }
+
+    private fun watchNetwork() {
+        val manager = context.getSystemService(ConnectivityManager::class.java) ?: return
+        hasNetwork = manager.activeNetwork != null
+        manager.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                scope.launch {
+                    if (!hasNetwork) {
+                        hasNetwork = true
+                        serverUnreachable = false
+                        syncInBackground()
+                        reportPlays()
+                        downloads.kick()
+                    }
+                }
+            }
+
+            override fun onLost(network: Network) {
+                scope.launch { hasNetwork = manager.activeNetwork != null && manager.activeNetwork != network }
+            }
+        })
+    }
+
+    // region Sign in
+
+    fun client(session: JellyfinSession) = JellyfinClient(session, identity, transport)
+
+    /** Checks that a Jellyfin server answers at [address]; returns its name. */
+    suspend fun checkServer(address: String): String = JellyfinClient.connect(address, identity, transport).second.serverName
+
+    /** Connects, signs in and stores the session. Throws [JellyfinError] for the login form to show. */
+    suspend fun signIn(address: String, username: String, password: String) {
+        val (client, _) = JellyfinClient.connect(address, identity, transport)
+        val newSession = client.authenticate(username, password)
+        secrets.write(SESSION_KEY, json.encodeToString(JellyfinSession.serializer(), newSession))
+        session = newSession
+        val library = openLibrary(newSession)
+        phase = Phase.SignedIn(library)
+        configurePlayer()
+        downloads.start(library, newSession)
+        syncInBackground()
+    }
+
+    /** Signs out at once (the login screen shows right away), then cleans up. */
+    fun signOut() {
+        player.stop()
+        val running = syncJob
+        running?.cancel()
+        lyricsJob?.cancel()
+        val library = this.library
+        secrets.delete(SESSION_KEY)
+        jadeServer.disconnect()
+        session = null
+        serverUnreachable = false
+        lyricsCache.clear()
+        phase = Phase.SignedOut
+        scope.launch {
+            downloads.reset()
+            running?.join()
+            lyricsCount = 0
+            // If this fails, `claim` at the next sign-in still erases what is left.
+            runCatching { library?.eraseLibrary() }
+        }
+    }
+
+    /** Looks for Jellyfin servers on the Wi-Fi network. */
+    suspend fun discoverServers(): List<DiscoveredServer> {
+        val hosts = mutableListOf<String>()
+        localAddress()?.let { (ip, mask) -> hosts += ServerDiscovery.subnetHosts(ip, mask) }
+        return ServerDiscovery.discover(hosts, identity, transport)
+    }
+
+    private fun localAddress(): Pair<String, String>? {
+        val manager = context.getSystemService(ConnectivityManager::class.java) ?: return null
+        val network = manager.activeNetwork ?: return null
+        val caps = manager.getNetworkCapabilities(network)
+        if (caps != null && !caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) && !caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) return null
+        val props: LinkProperties = manager.getLinkProperties(network) ?: return null
+        val link = props.linkAddresses.firstOrNull { it.address is Inet4Address } ?: return null
+        return link.address.hostAddress!! to ServerDiscovery.netmask(link.prefixLength)
+    }
+
+    // endregion
+
+    // region Images
+
+    val avatarUrl: String? get() = session?.let { JellyfinUrls.userImage(it, 200) }
+
+    fun coverUrl(itemId: String?, tag: String?, size: Int): String? {
+        val s = session ?: return null
+        if (itemId == null || isDemo) return null
+        return JellyfinUrls.image(s, itemId, tag, size)
+    }
+
+    // endregion
+
+    // region Playback
+
+    private fun configurePlayer(): Boolean {
+        val s = session ?: return false
+        val library = library ?: return false
+        player.configure(s, identity.deviceId, library) { downloads.localFile(it) }
+        return true
+    }
+
+    fun isPlayable(track: Track): Boolean = !isOffline || downloads.states[track.id] == me.paluello.jade.data.Download.DONE
+
+    /** Offline, only songs on the device can play: the others are skipped. */
+    fun play(tracks: List<Track>, startAt: Int = 0, shuffled: Boolean = false) {
+        if (!configurePlayer()) return
+        var list = tracks
+        var start = startAt
+        if (isOffline) {
+            val chosen = tracks.getOrNull(startAt)?.id
+            list = tracks.filter(::isPlayable)
+            start = list.indexOfFirst { it.id == chosen }.coerceAtLeast(0)
+        }
+        if (list.isEmpty()) return
+        // "Casuale" turns shuffle on, as on Spotify; the player then shuffles the rest.
+        if (shuffled && player.shuffleMode == PlayerModel.ShuffleMode.OFF) player.setShuffle(PlayerModel.ShuffleMode.ON)
+        player.play(list, if (shuffled) list.indices.random() else start)
+    }
+
+    fun playNext(tracks: List<Track>) { if (configurePlayer()) player.playNext(tracks.filter(::isPlayable)) }
+    fun addToQueue(tracks: List<Track>) { if (configurePlayer()) player.addToQueue(tracks.filter(::isPlayable)) }
+
+    /** Lyrics from Jellyfin, kept in memory for the session. Null when there are none or offline. */
+    suspend fun lyrics(track: Track?): Lyrics? {
+        if (track == null) return null
+        if (isDemo) return demoLyrics(player.currentTime)
+        val s = session ?: return null
+        if (lyricsCache.containsKey(track.id)) return lyricsCache[track.id]
+        // Lyrics already on the device show at once, also offline.
+        val stored = runCatching { library?.storedLyrics(track.id) }.getOrNull()
+        if (stored is StoredLyrics.Some) {
+            lyricsCache[track.id] = stored.lyrics
+            return stored.lyrics
+        }
+        if (isOffline) return null
+        return try {
+            val value = client(s).lyrics(track.id)
+            lyricsCache[track.id] = value
+            runCatching { library?.saveLyrics(value, track.id) }
+            value
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private fun demoLyrics(now: Double) = Lyrics(listOf(
+        "Accendo la radio sul treno del mattino", "fuori i campi corrono veloci", "ho in tasca una canzone",
+        "che non so ancora cantare", "ma la conosco a memoria", "come la strada di casa",
+        "le cuffie e il finestrino", "il mondo resta indietro", "e io resto qui con te",
+        "la stessa nota, ancora", "fino all'ultima fermata", "fino all'ultima fermata",
+        "poi scendo e la canticchio", "a chi passa per la piazza", "nessuno sa le parole",
+        "ma tutti tengono il tempo",
+    ).mapIndexed { i, text -> Lyrics.Line(text, maxOf(0.0, now + (i - 2) * 8.0)) }, true)
+
+    fun openAlbum(track: Track) {
+        val id = track.albumId ?: return
+        pendingRoute = AppRoute.AlbumPage(id)
+    }
+
+    fun openArtist(track: Track) {
+        scope.launch { library?.artistForTrack(track.id)?.let { pendingRoute = AppRoute.ArtistPage(it.id) } }
+    }
+
+    /** Likes or unlikes a song on Jellyfin, then locally. On failure the local change is undone. */
+    suspend fun toggleFavorite(track: Track) {
+        val s = session ?: return
+        val library = library ?: return
+        val newValue = !(library.dao.track(track.id)?.isFavorite ?: track.isFavorite)
+        library.dao.setFavorite(track.id, newValue)
+        if (player.current?.id == track.id) player.currentLiked = newValue
+        if (isDemo) return
+        try {
+            client(s).setFavorite(s.userId, track.id, newValue)
+        } catch (e: Exception) {
+            library.dao.setFavorite(track.id, !newValue)
+            if (player.current?.id == track.id) player.currentLiked = !newValue
+        }
+    }
+
+    sealed interface RadioSeed {
+        data class FromTrack(val track: Track) : RadioSeed
+        data class FromAlbum(val album: Album) : RadioSeed
+        data class FromArtist(val artist: Artist) : RadioSeed
+    }
+
+    /**
+     * Plays a radio from a song, album or artist: Jade-Server's when connected, otherwise Jellyfin's
+     * Instant Mix. False when neither gives anything to play.
+     */
+    suspend fun startRadio(seed: RadioSeed): Boolean {
+        val s = session ?: return false
+        val library = library ?: return false
+        if (isOffline) return false
+        var tracks = emptyList<Track>()
+        if (jadeServer.isConnected) {
+            val list: SuggestionList? = runCatching {
+                when (seed) {
+                    is RadioSeed.FromTrack -> jadeServer.radio(trackId = seed.track.id)
+                    is RadioSeed.FromAlbum -> jadeServer.radio(albumId = seed.album.id)
+                    is RadioSeed.FromArtist -> jadeServer.radio(artist = seed.artist.name)
+                }
+            }.getOrNull()
+            tracks = library.tracks(list?.tracks?.map { it.trackId } ?: emptyList())
+        }
+        if (tracks.size < 5) {
+            val itemId = when (seed) {
+                is RadioSeed.FromTrack -> seed.track.id
+                is RadioSeed.FromAlbum -> seed.album.id
+                is RadioSeed.FromArtist -> seed.artist.id
+            }
+            runCatching { client(s).instantMix(s.userId, itemId) }.getOrNull()?.let { page ->
+                val mix = library.tracks(page.items.map { it.id }).toMutableList()
+                if (seed is RadioSeed.FromTrack) {
+                    mix.removeAll { it.id == seed.track.id }
+                    mix.add(0, seed.track)
+                }
+                if (mix.size > tracks.size) tracks = mix
+            }
+        }
+        if (tracks.isEmpty()) return false
+        play(tracks)
+        return true
+    }
+
+    /** Smart shuffle: songs close to the one playing, from your library. One request at a time. */
+    private fun refillSmartShuffle() {
+        if (smartShuffleJob != null || player.shuffleMode != PlayerModel.ShuffleMode.SMART || isOffline) return
+        val s = session ?: return
+        val library = library ?: return
+        val seed = player.current ?: return
+        smartShuffleJob = scope.launch {
+            try {
+                val ids = mutableListOf<String>()
+                if (jadeServer.isConnected) runCatching { jadeServer.radio(trackId = seed.id) }.getOrNull()?.let { list -> ids += list.tracks.map { it.trackId } }
+                if (ids.size < 5) runCatching { client(s).instantMix(s.userId, seed.id) }.getOrNull()?.let { page -> ids += page.items.map { it.id } }
+                player.insertSuggestions(library.tracks(ids).filter(::isPlayable))
+            } finally {
+                smartShuffleJob = null
+            }
+        }
+    }
+
+    /**
+     * Sends finished plays: to Jellyfin the ones that count (its play counts, seen by every app),
+     * to Jade-Server all of them when it is connected (for suggestions). Offline they wait on the device.
+     */
+    fun reportPlays() {
+        if (isDemo || isOffline) return
+        val s = session ?: return
+        val library = library ?: return
+        if (reportJob != null) { reportAgain = true; return }
+        reportJob = scope.launch {
+            try {
+                flushPlays(library, s)
+            } finally {
+                reportJob = null
+                if (reportAgain) { reportAgain = false; reportPlays() }
+            }
+        }
+    }
+
+    private suspend fun flushPlays(library: Library, s: JellyfinSession) {
+        val client = client(s)
+        jellyfin@ while (true) {
+            val batch = runCatching { library.dao.playsForJellyfin(100) }.getOrNull() ?: break
+            if (batch.isEmpty()) break
+            for (play in batch) {
+                try {
+                    client.markPlayed(s.userId, play.trackId, play.playedAt)
+                    library.markSentToJellyfin(play)
+                } catch (e: Exception) {
+                    break@jellyfin
+                }
+            }
+            if (batch.size < 100) break
+        }
+        if (!jadeServer.isConnected) return
+        while (true) {
+            val batch = runCatching { library.dao.playsForServer(500) }.getOrNull() ?: break
+            if (batch.isEmpty()) break
+            try {
+                jadeServer.sendPlays(batch.map { PlayUpload(it.trackId, it.playedAt, it.secondsPlayed, it.durationSeconds, it.skipped) })
+                library.dao.markPlaysSentToServer(batch.map { it.id })
+            } catch (e: Exception) {
+                break
+            }
+            if (batch.size < 500) break
+        }
+    }
+
+    // endregion
+
+    // region Sync
+
+    /**
+     * Starts a sync unless one is running. [full] walks the whole library ("Aggiorna libreria");
+     * otherwise only what changed, switching to a full walk when the number of albums differs.
+     */
+    fun syncInBackground(full: Boolean = false) {
+        if (isDemo || !hasNetwork || syncJob != null) return
+        val s = session ?: return
+        val library = library ?: return
+        val client = client(s)
+        val sync = LibrarySync(library, JellyfinLibrarySource(client, s.userId), onProgress = { progress ->
+            scope.launch { syncProgress = progress }
+        })
+        isSyncing = true
+        syncJob = scope.launch {
+            try {
+                sync.run(if (full) SyncKind.FULL else sync.checkedKind())
+                serverUnreachable = false
+                // Playlists after the library, so their songs are already there.
+                runCatching { PlaylistSync(library, client, s.userId).run() }
+                indexLyricsInBackground(library, client)
+            } catch (e: JellyfinError.ServerUnreachable) {
+                serverUnreachable = true
+            } catch (e: JellyfinError.InvalidCredentials) {
+                scope.launch { signOut() }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // `TimedOut` lands here too: the server is there, just slow. The local library stays as it is.
+            } finally {
+                isSyncing = false
+                syncProgress = null
+                syncJob = null
+            }
+        }
+    }
+
+    /** Copies the lyrics of the library onto the device, so the search looks inside them. */
+    private fun indexLyricsInBackground(library: Library, client: JellyfinClient) {
+        if (lyricsJob != null) return
+        lyricsJob = scope.launch {
+            try {
+                lyricsCount = library.dao.lyricsCount()
+                runCatching { LyricsIndexer(library, { client.lyrics(it) }).run() }
+                if (this@AppModel.library === library) lyricsCount = library.dao.lyricsCount()
+            } finally {
+                lyricsJob = null
+            }
+        }
+    }
+
+    // endregion
+
+    companion object {
+        private const val SESSION_KEY = "jellyfin.session"
+        private val json = Json { ignoreUnknownKeys = true }
+    }
+}

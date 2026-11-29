@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Installs the APK on a running emulator and takes one screenshot per screen of the demo library.
+# Usage: scripts/screenshots.sh path/to/app.apk out_dir
+set -u
+APK="$1"; OUT="$2"
+mkdir -p "$OUT"
+adb install -r $APK
+adb shell pm grant me.paluello.jade android.permission.POST_NOTIFICATIONS || true
+shot() {
+  local name="$1"; shift
+  adb shell am force-stop me.paluello.jade
+  adb shell am start -W -n me.paluello.jade/.MainActivity --ez demo true "$@" >/dev/null
+  sleep 6
+  adb exec-out screencap -p > "$OUT/$name.png"
+}
+shot home
+shot libreria --es demoTab library
+shot ricerca --es demoTab search
+shot account --es demoTab account
+shot album --ez demoAlbum true
+shot artista --ez demoArtist true
+shot player --ez demoPlayer true
+shot coda --ez demoPlayer true --es demoPlayerMode queue
+shot testi --ez demoPlayer true --es demoPlayerMode lyrics
+adb logcat -d -t 400 '*:E' > "$OUT/errors.txt" || true
+ls -la "$OUT"
