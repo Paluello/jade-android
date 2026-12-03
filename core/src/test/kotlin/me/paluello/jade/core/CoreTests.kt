@@ -11,6 +11,7 @@ import me.paluello.jade.core.logic.Format
 import me.paluello.jade.core.logic.PlayQueue
 import me.paluello.jade.core.logic.PlayRules
 import me.paluello.jade.core.logic.SearchFold
+import me.paluello.jade.core.server.DemoServerTransport
 import me.paluello.jade.core.server.JadeServerClient
 import me.paluello.jade.core.server.JadeServerError
 import org.junit.Assert.assertEquals
@@ -95,6 +96,39 @@ class JadeServerClientTests {
     @Test fun unauthorizedIsMapped() = runTest {
         val client = JadeServerClient("http://nas:8484", "t", transport(401, """{"error":{"code":"invalid_token","message":"no"}}"""))
         try { client.summary(); fail() } catch (e: JadeServerError) { assertEquals(JadeServerError.Unauthorized, e) }
+    }
+
+    @Test fun alreadyInLibraryIsMapped() = runTest {
+        val client = JadeServerClient("http://nas:8484", "t", transport(409, """{"error":{"code":"already_in_library","message":"x","album":{"name":"Capacity","artist":"Big Thief","how":"name"}}}"""))
+        try {
+            client.requestAlbum("rg", null); fail()
+        } catch (e: JadeServerError.AlreadyInLibrary) {
+            assertEquals("Capacity", e.album.name)
+            assertEquals("Ce l'hai già in libreria: Big Thief – Capacity.", e.italian)
+        }
+    }
+
+    @Test fun forceIsSent() = runTest {
+        var sent = ""
+        val client = JadeServerClient("http://nas:8484", "t", HttpTransport {
+            sent = it.body?.decodeToString().orEmpty()
+            HttpResponse(409, """{"error":{"code":"x","message":"y"}}""".encodeToByteArray(), emptyMap())
+        })
+        runCatching { client.requestAlbum("rg", "r", force = true) }
+        assertTrue(sent.contains("\"force\":true"))
+    }
+
+    @Test fun demoServerAnswersCheckup() = runTest {
+        val client = JadeServerClient(DemoServerTransport.link, DemoServerTransport())
+        val checkup = client.libraryCheckup()
+        assertEquals(2, checkup.duplicates.size)
+        assertEquals(3, checkup.problemCount)
+        assertTrue(checkup.duplicates[0].copies[0].recommended)
+        assertEquals(5, client.requests().size)
+        assertEquals("Capacity", client.request(41).title)
+        assertEquals(6, client.forYou().tracks.size)
+        assertEquals("Jade-Server", client.health().name)
+        assertEquals(11, client.album("demo-rg-capacity").editions.first().tracks.size)
     }
 
     @Test fun guessesUseTheJellyfinHost() =

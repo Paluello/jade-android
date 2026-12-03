@@ -35,6 +35,7 @@ class MainActivity : ComponentActivity() {
                 artist = extras?.getBoolean("demoArtist") == true,
                 player = extras?.getBoolean("demoPlayer") == true,
                 playerMode = extras?.getString("demoPlayerMode"),
+                route = extras?.getString("demoRoute"),
             )
         } else {
             DemoOptions()

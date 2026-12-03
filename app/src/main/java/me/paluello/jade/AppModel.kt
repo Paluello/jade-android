@@ -117,7 +117,7 @@ class AppModel(private val context: Context) {
         started = true
         isDemo = demo
         watchNetwork()
-        jadeServer.start()
+        jadeServer.start(demo)
         player.onPlayFinished = { reportPlays() }
         player.onNeedSuggestions = { refillSmartShuffle() }
         player.onToggleLike = { player.current?.let { scope.launch { toggleFavorite(it) } } }
@@ -130,6 +130,8 @@ class AppModel(private val context: Context) {
                     phase = Phase.SignedIn(library)
                     val tracks = library.dao.tracksOfAlbum("demo-al-bigthief")
                     player.showPreview(tracks, 4, library.dao.album("demo-al-bigthief"))
+                    jadeServer.refreshHealth()
+                    jadeServer.refreshSummary()
                 } catch (e: Exception) {
                     phase = Phase.Failed(e.message ?: "Errore")
                 }

@@ -238,7 +238,7 @@ data class RequestSummary(
 @Serializable
 internal data class ApiErrorBody(val error: Detail) {
     @Serializable
-    data class Detail(val code: String, val message: String = "")
+    data class Detail(val code: String, val message: String = "", val album: OwnedAlbum? = null)
 }
 
 /** One play sent to Jade-Server: which song, when, for how long, and whether it was skipped. */
@@ -336,3 +336,85 @@ data class HiddenSuggestion(val kind: String, val key: String, val label: String
 }
 
 @Serializable internal data class HiddenList(val items: List<HiddenSuggestion> = emptyList())
+
+/** An album the server found in the library, and how: "musicbrainz" (same id), "name" or "folder". */
+@Serializable
+data class OwnedAlbum(val name: String, val artist: String, val how: String = "", val albumId: String? = null)
+
+/** `GET /library/checkup`: albums in the library more than once, Jade imports that lost songs, stuck requests. */
+@Serializable
+data class LibraryCheckup(
+    val duplicates: List<DuplicateAlbum> = emptyList(),
+    val damaged: List<DamagedAlbum> = emptyList(),
+    val stuck: List<StuckRequest> = emptyList(),
+    /** False until the library index has run once with this server version. */
+    val pathsKnown: Boolean = true,
+    val indexedAt: String? = null,
+    val indexing: Boolean = false,
+    val trashDays: Int = 30,
+) {
+    val problemCount: Int get() = duplicates.size + damaged.size + stuck.size
+}
+
+@Serializable
+data class DuplicateAlbum(
+    val artist: String,
+    val title: String,
+    /** "musicbrainz" when the copies share a MusicBrainz id, "name" when only the names match. */
+    val reason: String = "name",
+    /** Best copy first: the one the server recommends keeping. */
+    val copies: List<DuplicateCopy> = emptyList(),
+) {
+    val id: String get() = copies.joinToString("|") { it.id ?: it.albumId ?: it.name }
+}
+
+@Serializable
+data class DuplicateCopy(
+    /** The folder, relative to the music folder; null when the server can't find it on disk. */
+    val id: String? = null,
+    val name: String,
+    val artist: String = "",
+    val albumId: String? = null,
+    val tracks: Int = 0,
+    val formats: List<String> = emptyList(),
+    val sizeBytes: Long = 0,
+    val recommended: Boolean = false,
+    val addedByJade: JadeImport? = null,
+    val canMove: Boolean = false,
+) {
+    @Serializable
+    data class JadeImport(val requestId: Int, val at: String? = null)
+}
+
+@Serializable
+data class DamagedAlbum(
+    /** "incomplete" (songs missing) or "missing" (the folder is gone). */
+    val kind: String,
+    val requestId: Int,
+    val artist: String,
+    val title: String,
+    val expected: Int = 0,
+    val found: Int = 0,
+) {
+    val id: Int get() = requestId
+}
+
+@Serializable
+data class StuckRequest(val requestId: Int, val artist: String, val title: String, val state: String, val since: String) {
+    val id: Int get() = requestId
+}
+
+@Serializable
+data class MovedCopy(val folder: String, val batch: String)
+
+@Serializable
+internal data class MovedCopies(val moved: List<MovedCopy> = emptyList())
+
+/** A copy moved to the server's trash from the checkup: it can go back until [daysLeft] reaches 0. */
+@Serializable
+data class TrashItem(val batch: String, val folder: String, val movedAt: String? = null, val daysLeft: Int = 0) {
+    val id: String get() = "$batch/$folder"
+}
+
+@Serializable
+internal data class TrashList(val items: List<TrashItem> = emptyList())
