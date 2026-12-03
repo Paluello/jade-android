@@ -1,6 +1,9 @@
 --------- beginning of main
-11-29 23:56:39.070  5848  5956 E Pay     : [Migration operation] Active tapandpay account not found! [CONTEXT service_id=198 ]
+12-03 13:32:41.295   526   554 E system_server: No package ID 7f found for resource ID 0x7f080107.
+12-03 13:32:41.295   526   554 E system_server: No package ID 7f found for resource ID 0x7f150560.
+12-03 13:32:42.338  1771  2197 E ModelDnldProcssHelpr: pending download info for pending_hotword_model_download_info is null
+12-03 13:32:42.338  1771  2197 E ModelDnldProcssHelpr: pending download info for pending_xgoogle_hotword_model_download_info is null
+12-03 13:32:44.307  1664  2310 E HwDetectorWithState: a: 3
+12-03 13:32:44.483   404   404 E BpTransactionCompletedListener: Failed to transact (-32)
 --------- beginning of system
-11-29 23:56:39.646   519  3515 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
-11-29 23:56:41.945  1789  2193 E ModelDnldProcssHelpr: pending download info for pending_hotword_model_download_info is null
-11-29 23:56:41.946  1789  2193 E ModelDnldProcssHelpr: pending download info for pending_xgoogle_hotword_model_download_info is null
+12-03 13:32:48.145   526  3362 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
