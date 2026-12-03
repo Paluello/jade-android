@@ -1,21 +1,12 @@
 --------- beginning of main
-12-03 14:21:01.776   403   403 E BpTransactionCompletedListener: Failed to transact (-32)
-12-03 14:21:03.943  5721  6100 E constellation: [api_verify_phone_operation] Failed to generate Client Signature
-12-03 14:21:03.943  5721  6100 E constellation: acwp: Stored private key deleted
-12-03 14:21:03.943  5721  6100 E constellation: 	at acos.e(:com.google.android.gms@231818047@23.18.18 (190800-535401451):4)
-12-03 14:21:03.943  5721  6100 E constellation: 	at acos.d(:com.google.android.gms@231818047@23.18.18 (190800-535401451):1)
-12-03 14:21:03.943  5721  6100 E constellation: 	at acoa.c(:com.google.android.gms@231818047@23.18.18 (190800-535401451):22)
-12-03 14:21:03.943  5721  6100 E constellation: 	at acoa.f(:com.google.android.gms@231818047@23.18.18 (190800-535401451):12)
-12-03 14:21:03.943  5721  6100 E constellation: 	at avsy.eo(:com.google.android.gms@231818047@23.18.18 (190800-535401451):1)
-12-03 14:21:03.943  5721  6100 E constellation: 	at avtf.run(:com.google.android.gms@231818047@23.18.18 (190800-535401451):14)
-12-03 14:21:03.943  5721  6100 E constellation: 	at dfhf.run(:com.google.android.gms@231818047@23.18.18 (190800-535401451):2)
-12-03 14:21:03.943  5721  6100 E constellation: 	at aced.c(:com.google.android.gms@231818047@23.18.18 (190800-535401451):6)
-12-03 14:21:03.943  5721  6100 E constellation: 	at aced.run(:com.google.android.gms@231818047@23.18.18 (190800-535401451):7)
-12-03 14:21:03.943  5721  6100 E constellation: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
-12-03 14:21:03.943  5721  6100 E constellation: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
-12-03 14:21:03.943  5721  6100 E constellation: 	at acjn.run(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
-12-03 14:21:03.943  5721  6100 E constellation: 	at java.lang.Thread.run(Thread.java:1012)
---------- beginning of system
-12-03 14:21:05.452   521  3445 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
-12-03 14:21:09.203   403   403 E BpTransactionCompletedListener: Failed to transact (-32)
-12-03 14:21:12.955   521  3445 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+12-03 14:34:40.573   841  1030 E RoleControllerServiceImpl: Default/fallback role holder package doesn't qualify for the role, package: com.google.android.gms.supervision, role: android.app.role.SYSTEM_SUPERVISION
+12-03 14:34:40.575   841  1030 E RoleControllerServiceImpl: Default/fallback role holder package doesn't qualify for the role, package: com.google.android.gms, role: android.app.role.SYSTEM_CALL_STREAMING
+12-03 14:34:40.639  5339  6099 E Pay     : [Migration operation] Active tapandpay account not found! [CONTEXT service_id=198 ]
+12-03 14:34:40.971  5339  5473 E WakeLock: DG:service ** IS FORCE-RELEASED ON TIMEOUT **
+12-03 14:34:41.711   841  1030 E RoleControllerServiceImpl: Default/fallback role holder package doesn't qualify for the role, package: com.google.android.gms.supervision, role: android.app.role.SYSTEM_SUPERVISION
+12-03 14:34:41.713   841  1030 E RoleControllerServiceImpl: Default/fallback role holder package doesn't qualify for the role, package: com.google.android.gms, role: android.app.role.SYSTEM_CALL_STREAMING
+12-03 14:34:41.832  5339  6681 E WorkSourceUtil: Could not find package: com.google.android.gms.westworld
+12-03 14:34:42.920   521   549 E system_server: No package ID 7f found for resource ID 0x7f080107.
+12-03 14:34:42.920   521   549 E system_server: No package ID 7f found for resource ID 0x7f150560.
+12-03 14:34:42.921   841  1030 E RoleControllerServiceImpl: Default/fallback role holder package doesn't qualify for the role, package: com.google.android.gms.supervision, role: android.app.role.SYSTEM_SUPERVISION
+12-03 14:34:42.922   841  1030 E RoleControllerServiceImpl: Default/fallback role holder package doesn't qualify for the role, package: com.google.android.gms, role: android.app.role.SYSTEM_CALL_STREAMING
