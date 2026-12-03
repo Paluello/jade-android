@@ -77,6 +77,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -234,27 +238,92 @@ fun RemoteCover(url: String?, seed: String, modifier: Modifier = Modifier, corne
         modifier.aspectRatio(1f).clip(RoundedCornerShape(cornerRadius)).background(ArtColors.color(seed)),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(Icons.Filled.MusicNote, null, tint = Color.White.copy(alpha = 0.6f))
+        if (model.isDemo) DemoArt(seed) else Icon(Icons.Filled.MusicNote, null, tint = Color.White.copy(alpha = 0.6f))
         if (url != null) AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
     }
 }
 
-/** Abstract cover art for the demo library (screenshots), so no real artwork is needed. */
+/**
+ * Abstract cover art for the demo library (screenshots and the website), so no real artwork is needed.
+ * Saturated colours and a different composition for each id, so a shelf of covers looks varied.
+ * The same rules are in the iPhone app, so both draw the same cover for the same id.
+ */
 @Composable
 fun DemoArt(id: String, modifier: Modifier = Modifier) {
-    val seed = ArtColors.seed(id)
-    val a = ArtColors.color(id)
-    val b = ArtColors.color(id, 3)
-    val c = ArtColors.color(id, 5).copy(alpha = 0.85f)
-    Box(
-        modifier.fillMaxSize().drawBehind {
-            drawRect(Brush.linearGradient(listOf(a, b), start = Offset.Zero, end = Offset(size.width, size.height)))
-            val r = size.width * 0.31f
-            val cx = size.width / 2 + size.width * ((seed % 5) - 2) * 0.08f
-            val cy = size.height / 2 + size.height * ((seed % 3) - 1) * 0.12f
-            drawCircle(c, radius = r, center = Offset(cx, cy))
+    val seed = DemoCovers.seed(id)
+    val (bg, fg) = DemoCovers.palette[seed % DemoCovers.palette.size]
+    val shape = (seed / DemoCovers.palette.size) % 6
+    BoxWithConstraints(
+        modifier.fillMaxSize().clipToBounds().drawBehind {
+            val s = minOf(size.width, size.height)
+            val c = Offset(size.width / 2, size.height / 2)
+            drawRect(bg)
+            when (shape) {
+                0 -> { // a sun over the horizon
+                    drawCircle(fg, radius = s * 0.25f, center = Offset(c.x, c.y - s * 0.08f))
+                    drawRect(fg, topLeft = Offset(0f, size.height - s * 0.3f), size = Size(size.width, s * 0.3f))
+                }
+                1 -> { // a grid of dots
+                    val d = s * 0.13f
+                    val gap = s * 0.09f
+                    val total = 4 * d + 3 * gap
+                    for (r in 0 until 4) for (k in 0 until 4) {
+                        drawCircle(fg, radius = d / 2, center = Offset(c.x - total / 2 + d / 2 + k * (d + gap), c.y - total / 2 + d / 2 + r * (d + gap)))
+                    }
+                }
+                3 -> { // rings from a corner
+                    for (i in 1 until 6) {
+                        drawCircle(fg, radius = s * 0.18f * i, center = Offset(c.x - s * 0.5f, c.y + s * 0.5f), style = Stroke(width = s * 0.055f))
+                    }
+                }
+                4 -> rotate(35f, pivot = c) { // slanted stripes
+                    val w = s * 0.07f
+                    val total = 19 * w
+                    for (i in 0 until 10) {
+                        drawRect(fg, topLeft = Offset(c.x - total / 2 + i * 2 * w, c.y - s * 0.8f), size = Size(w, s * 1.6f))
+                    }
+                }
+                5 -> drawCircle(fg, radius = s * 0.75f, center = Offset(c.x + s * 0.5f, c.y + s * 0.5f)) // a quarter circle
+            }
         },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (shape == 2) { // one big letter
+            val s = minOf(maxWidth, maxHeight)
+            Text(
+                DemoCovers.letters[seed % DemoCovers.letters.length].toString(),
+                color = fg,
+                fontWeight = FontWeight.Black,
+                fontSize = (s.value * 0.95f).sp,
+                lineHeight = (s.value * 0.95f).sp,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.offset(x = s * 0.12f, y = s * 0.1f),
+            )
+        }
+    }
+}
+
+private object DemoCovers {
+    val palette = listOf(
+        Color(1.00f, 0.79f, 0.24f) to Color(0.08f, 0.08f, 0.08f),
+        Color(0.15f, 0.28f, 1.00f) to Color(1.00f, 0.44f, 0.71f),
+        Color(0.95f, 0.22f, 0.17f) to Color(0.96f, 0.92f, 0.84f),
+        Color(0.71f, 0.95f, 0.29f) to Color(0.15f, 0.28f, 1.00f),
+        Color(1.00f, 0.44f, 0.71f) to Color(1.00f, 0.79f, 0.24f),
+        Color(0.07f, 0.71f, 0.65f) to Color(1.00f, 0.48f, 0.10f),
+        Color(0.48f, 0.23f, 1.00f) to Color(0.71f, 0.95f, 0.29f),
+        Color(1.00f, 0.48f, 0.10f) to Color(0.08f, 0.08f, 0.08f),
+        Color(0.96f, 0.92f, 0.84f) to Color(0.95f, 0.22f, 0.17f),
+        Color(0.08f, 0.08f, 0.08f) to Color(1.00f, 0.79f, 0.24f),
     )
+    const val letters = "AJMRSKOWEZ"
+
+    fun seed(id: String): Int {
+        var sum = 0
+        id.codePoints().forEach { sum = (sum * 31 + it) and 0xFFFF }
+        return sum
+    }
 }
 
 // endregion
