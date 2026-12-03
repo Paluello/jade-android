@@ -74,6 +74,13 @@ class RulesTests {
     @Test fun contentDisposition() = assertEquals("a b.mp3", DownloadNaming.fromContentDisposition("attachment; filename*=UTF-8''a%20b.mp3"))
 }
 
+class PlaybackFormatsTests {
+    @Test fun flacPlaysDirectly() = assertTrue(me.paluello.jade.core.logic.PlaybackFormats.playsDirectly("flac"))
+    @Test fun mp4FamilyPlaysDirectly() = assertTrue(me.paluello.jade.core.logic.PlaybackFormats.playsDirectly("mov,mp4,m4a"))
+    @Test fun wmaIsConverted() = assertFalse(me.paluello.jade.core.logic.PlaybackFormats.playsDirectly("asf"))
+    @Test fun unknownCountsAsDirect() = assertTrue(me.paluello.jade.core.logic.PlaybackFormats.playsDirectly(null))
+}
+
 class LyricsTests {
     private val lyrics = Lyrics(listOf(Lyrics.Line("one", 1.0), Lyrics.Line("two", 5.0), Lyrics.Line("three", 9.0)), isSynced = true)
 
