@@ -252,7 +252,7 @@ fun RemoteCover(url: String?, seed: String, modifier: Modifier = Modifier, corne
 fun DemoArt(id: String, modifier: Modifier = Modifier) {
     val seed = DemoCovers.seed(id)
     val (bg, fg) = DemoCovers.palette[seed % DemoCovers.palette.size]
-    val shape = (seed / DemoCovers.palette.size) % 6
+    val shape = (seed shr 4) % 6
     BoxWithConstraints(
         modifier.fillMaxSize().clipToBounds().drawBehind {
             val s = minOf(size.width, size.height)
@@ -321,7 +321,7 @@ private object DemoCovers {
 
     fun seed(id: String): Int {
         var sum = 0
-        id.codePoints().forEach { sum = (sum * 31 + it) and 0xFFFF }
+        id.codePoints().forEach { sum = (sum * 59 + it) and 0xFFFF }
         return sum
     }
 }
