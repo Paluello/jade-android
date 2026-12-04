@@ -1,0 +1,23 @@
+--------- beginning of main
+12-04 10:40:29.271  1683  2037 E HwDetectorWithState: a: 3
+12-04 10:40:30.064  1738  2266 E ModelDnldProcssHelpr: pending download info for pending_hotword_model_download_info is null
+12-04 10:40:30.065  1738  2266 E ModelDnldProcssHelpr: pending download info for pending_xgoogle_hotword_model_download_info is null
+12-04 10:40:31.117   522   551 E system_server: No package ID 7f found for resource ID 0x7f080107.
+12-04 10:40:31.117   522   551 E system_server: No package ID 7f found for resource ID 0x7f150560.
+--------- beginning of system
+12-04 10:40:32.742   522  3374 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+12-04 10:40:35.639  6011  6277 E bwfc    : Phenotype API error. Event # edax@1cf0ee95, EventCode: 5 [CONTEXT service_id=51 ]
+12-04 10:40:35.639  6011  6277 E bwfc    : bwdx: 29501: Stale snapshot for com.google.android.gms.trustlet_onbody(change count changed - expected 1  but was 0)
+12-04 10:40:35.639  6011  6277 E bwfc    : 	at bwfg.b(:com.google.android.gms@231818047@23.18.18 (190800-535401451):16)
+12-04 10:40:35.639  6011  6277 E bwfc    : 	at bwff.g(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-04 10:40:35.639  6011  6277 E bwfc    : 	at bwfc.e(:com.google.android.gms@231818047@23.18.18 (190800-535401451):4)
+12-04 10:40:35.639  6011  6277 E bwfc    : 	at bwfc.f(:com.google.android.gms@231818047@23.18.18 (190800-535401451):2)
+12-04 10:40:35.639  6011  6277 E bwfc    : 	at avsy.eo(:com.google.android.gms@231818047@23.18.18 (190800-535401451):1)
+12-04 10:40:35.639  6011  6277 E bwfc    : 	at avtf.run(:com.google.android.gms@231818047@23.18.18 (190800-535401451):14)
+12-04 10:40:35.639  6011  6277 E bwfc    : 	at dfhf.run(:com.google.android.gms@231818047@23.18.18 (190800-535401451):2)
+12-04 10:40:35.639  6011  6277 E bwfc    : 	at aced.c(:com.google.android.gms@231818047@23.18.18 (190800-535401451):6)
+12-04 10:40:35.639  6011  6277 E bwfc    : 	at aced.run(:com.google.android.gms@231818047@23.18.18 (190800-535401451):7)
+12-04 10:40:35.639  6011  6277 E bwfc    : 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-04 10:40:35.639  6011  6277 E bwfc    : 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-04 10:40:35.639  6011  6277 E bwfc    : 	at acjn.run(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-04 10:40:35.639  6011  6277 E bwfc    : 	at java.lang.Thread.run(Thread.java:1012)
