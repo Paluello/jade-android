@@ -1,9 +1,7 @@
 --------- beginning of system
-12-04 10:39:59.678   520  3363 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+12-04 15:26:50.618   518  3267 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
 --------- beginning of main
-12-04 10:39:59.903  5371  6816 E WorkSourceUtil: Could not find package: com.google.android.gms.westworld
-12-04 10:39:59.934   838  6145 E RoleControllerServiceImpl: Default/fallback role holder package doesn't qualify for the role, package: com.google.android.gms.supervision, role: android.app.role.SYSTEM_SUPERVISION
-12-04 10:39:59.950   838  6145 E RoleControllerServiceImpl: Default/fallback role holder package doesn't qualify for the role, package: com.google.android.gms, role: android.app.role.SYSTEM_CALL_STREAMING
-12-04 10:39:59.982  5371  5474 E WakeLock: DG:service ** IS FORCE-RELEASED ON TIMEOUT **
-12-04 10:40:01.000   838  6145 E RoleControllerServiceImpl: Default/fallback role holder package doesn't qualify for the role, package: com.google.android.gms.supervision, role: android.app.role.SYSTEM_SUPERVISION
-12-04 10:40:01.001   838  6145 E RoleControllerServiceImpl: Default/fallback role holder package doesn't qualify for the role, package: com.google.android.gms, role: android.app.role.SYSTEM_CALL_STREAMING
+12-04 15:26:53.500   518   546 E system_server: No package ID 7f found for resource ID 0x7f080107.
+12-04 15:26:53.500   518   546 E system_server: No package ID 7f found for resource ID 0x7f150560.
+12-04 15:26:54.674   399   399 E BpTransactionCompletedListener: Failed to transact (-32)
+12-04 15:26:58.237   518  3267 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
