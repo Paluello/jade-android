@@ -52,6 +52,7 @@ import me.paluello.jade.BuildConfig
 import me.paluello.jade.core.jellyfin.ServerAddress
 import me.paluello.jade.core.logic.Format
 import me.paluello.jade.data.SearchResults
+import me.paluello.jade.ui.AppIconSection
 import me.paluello.jade.ui.Artwork
 import me.paluello.jade.ui.Danger
 import me.paluello.jade.ui.EmptyState
@@ -199,6 +200,8 @@ fun AccountScreen() {
             }
 
             JadeServerSection()
+
+            AppIconSection()
 
             FormSection("Jade") { LabeledRow("Versione", BuildConfig.VERSION_NAME) }
 
