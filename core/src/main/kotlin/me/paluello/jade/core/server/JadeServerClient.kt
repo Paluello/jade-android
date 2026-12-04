@@ -25,6 +25,8 @@ sealed class JadeServerError(message: String) : Exception(message) {
     /** The saved access is no longer valid: connect again. */
     object Unauthorized : JadeServerError("unauthorized")
     class Api(val code: String, val apiMessage: String) : JadeServerError("$code: $apiMessage")
+    /** The album is already in the library (`409 already_in_library`): nothing was requested. */
+    class AlreadyInLibrary(val album: OwnedAlbum) : JadeServerError("already in library")
     object Decoding : JadeServerError("decoding")
 
     /** Message shown to the person, in Italian. */
@@ -35,6 +37,7 @@ sealed class JadeServerError(message: String) : Exception(message) {
             NotJadeServer -> "A quell'indirizzo risponde qualcosa, ma non è Jade-Server."
             Unauthorized -> "Jade-Server non riconosce il tuo accesso a Jellyfin. Esci e rientra in Jade, poi riprova."
             is Api -> ITALIAN[code] ?: apiMessage
+            is AlreadyInLibrary -> "Ce l'hai già in libreria: ${album.artist} – ${album.name}."
             Decoding -> "Jade-Server ha risposto in un formato inatteso. Forse va aggiornato."
         }
 
@@ -50,6 +53,10 @@ sealed class JadeServerError(message: String) : Exception(message) {
             "busy" to "L'album si sta spostando nella libreria, riprova tra un momento.",
             "admin_only" to "Solo un amministratore di Jellyfin può farlo.",
             "no_seed" to "Scegli un brano, un album o un artista.",
+            "would_remove_all" to "Di ogni album deve restare almeno una copia.",
+            "not_a_duplicate" to "La libreria è cambiata: ricarica il controllo e riprova.",
+            "confirm_required" to "Serve la conferma prima di spostare file.",
+            "already_exists" to "Nella libreria c'è già una cartella con quel nome.",
         )
     }
 }
@@ -93,6 +100,8 @@ class JadeServerClient(
         val body = runCatching { serverJson.decodeFromString(ApiErrorBody.serializer(), response.text) }.getOrNull()
         if (body != null) {
             if (response.status == 401 && body.error.code in setOf("invalid_token", "not_signed_in")) throw JadeServerError.Unauthorized
+            val owned = body.error.album
+            if (body.error.code == "already_in_library" && owned != null) throw JadeServerError.AlreadyInLibrary(owned)
             throw JadeServerError.Api(body.error.code, body.error.message)
         }
         throw if (response.status == 401) JadeServerError.Unauthorized else JadeServerError.NotJadeServer
@@ -140,10 +149,12 @@ class JadeServerClient(
     suspend fun artist(id: String): CatalogArtistDetail = get("catalog/artists/$id")
     suspend fun album(id: String): CatalogAlbumDetail = get("catalog/albums/$id")
 
-    suspend fun requestAlbum(releaseGroupId: String, releaseId: String?): CreateRequestResponse =
+    /** Asks for an album. Throws [JadeServerError.AlreadyInLibrary] when the server finds it in the library, unless [force]. */
+    suspend fun requestAlbum(releaseGroupId: String, releaseId: String?, force: Boolean = false): CreateRequestResponse =
         post("requests", buildJsonObject {
             put("releaseGroupId", releaseGroupId)
             if (releaseId != null) put("releaseId", releaseId)
+            if (force) put("force", true)
         })
 
     suspend fun requests(): List<AlbumRequest> = get<RequestList>("requests").requests
@@ -206,6 +217,27 @@ class JadeServerClient(
 
     /** Starts reading the library again now (administrators only). */
     suspend fun indexLibrary() { send(request("POST", "library/index", body = "{}".encodeToByteArray())) }
+
+    // region Library checkup (administrators)
+
+    suspend fun libraryCheckup(): LibraryCheckup = get("library/checkup")
+
+    /** Moves the chosen copies (their `id`) into the server's trash. The person has confirmed it in the app. */
+    suspend fun moveToTrash(folders: List<String>): List<MovedCopy> =
+        post<MovedCopies>("library/checkup/move-to-trash", buildJsonObject {
+            put("folders", buildJsonArray { folders.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
+            put("confirm", true)
+        }).moved
+
+    suspend fun trash(): List<TrashItem> = get<TrashList>("library/trash").items
+
+    suspend fun restore(item: TrashItem) {
+        send(request("POST", "library/trash/restore", body = buildJsonObject {
+            put("batch", item.batch); put("folder", item.folder)
+        }.toString().encodeToByteArray()))
+    }
+
+    // endregion
 
     suspend fun playsSummary(): PlaysSummary = get("plays/summary")
 

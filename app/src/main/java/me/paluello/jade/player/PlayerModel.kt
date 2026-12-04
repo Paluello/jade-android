@@ -12,6 +12,7 @@ import androidx.media3.common.C
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -33,6 +34,7 @@ import kotlinx.coroutines.launch
 import me.paluello.jade.core.http.OkHttpTransport
 import me.paluello.jade.core.jellyfin.JellyfinSession
 import me.paluello.jade.core.jellyfin.JellyfinUrls
+import me.paluello.jade.core.logic.PlaybackFormats
 import me.paluello.jade.core.logic.PlayQueue
 import me.paluello.jade.core.logic.SmartShuffle
 import me.paluello.jade.data.Album
@@ -370,6 +372,8 @@ class PlayerModel(private val context: Context, private val settings: Settings) 
             val item = MediaItem.Builder()
                 .setMediaId(track.id)
                 .setUri(uri)
+                // A file the server converts arrives as HLS after a redirect: tell the player, or it waits for a plain file.
+                .setMimeType(if (local == null && !PlaybackFormats.playsDirectly(track.container)) MimeTypes.APPLICATION_M3U8 else null)
                 .setMediaMetadata(
                     MediaMetadata.Builder()
                         .setTitle(track.name)

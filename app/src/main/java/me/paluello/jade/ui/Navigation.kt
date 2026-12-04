@@ -22,6 +22,9 @@ sealed interface Route {
     data object DownloadQueue : Route
     data object Requests : Route
     data object Suggestions : Route
+    data object Checkup : Route
+    data object Trash : Route
+    data class DuplicatePage(val group: me.paluello.jade.core.server.DuplicateAlbum, val trashDays: Int) : Route
     data class OnlineSearch(val query: String) : Route
     data class CatalogAlbumPage(val id: String, val title: String) : Route
     data class CatalogArtistPage(val id: String, val name: String) : Route
@@ -54,6 +57,9 @@ fun RouteScreen(route: Route) {
         Route.DownloadQueue -> me.paluello.jade.ui.screens.DownloadQueueScreen()
         Route.Requests -> me.paluello.jade.ui.server.RequestsScreen()
         Route.Suggestions -> me.paluello.jade.ui.server.SuggestionSettingsScreen()
+        Route.Checkup -> me.paluello.jade.ui.server.LibraryCheckupScreen()
+        Route.Trash -> me.paluello.jade.ui.server.TrashScreen()
+        is Route.DuplicatePage -> me.paluello.jade.ui.server.DuplicateAlbumScreen(route.group, route.trashDays)
         is Route.OnlineSearch -> me.paluello.jade.ui.server.OnlineSearchScreen(route.query)
         is Route.CatalogAlbumPage -> me.paluello.jade.ui.server.OnlineAlbumScreen(route)
         is Route.CatalogArtistPage -> me.paluello.jade.ui.server.OnlineArtistScreen(route)

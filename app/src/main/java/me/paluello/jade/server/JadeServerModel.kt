@@ -6,11 +6,15 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CancellationException
 import me.paluello.jade.core.http.HttpTransport
 import me.paluello.jade.core.jellyfin.JellyfinSession
+import me.paluello.jade.core.server.DemoServerTransport
 import me.paluello.jade.core.server.HiddenSuggestion
 import me.paluello.jade.core.server.JadeServerClient
 import me.paluello.jade.core.server.JadeServerError
 import me.paluello.jade.core.server.JadeServerLink
+import me.paluello.jade.core.server.LibraryCheckup
 import me.paluello.jade.core.server.LibraryHealth
+import me.paluello.jade.core.server.MovedCopy
+import me.paluello.jade.core.server.TrashItem
 import me.paluello.jade.core.server.PlayUpload
 import me.paluello.jade.core.server.PlaysSummary
 import me.paluello.jade.core.server.RequestSummary
@@ -25,7 +29,7 @@ import kotlinx.serialization.json.Json
  */
 class JadeServerModel(
     private val secrets: SecretStore,
-    private val transport: HttpTransport,
+    private var transport: HttpTransport,
     private val jellyfinSession: () -> JellyfinSession?,
 ) {
     sealed interface Discovery {
@@ -44,8 +48,16 @@ class JadeServerModel(
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    /** Reads the saved link. */
-    fun start() {
+    private var isDemo = false
+
+    /** Reads the saved link. In the demo mode (screenshots) a pretend server answers, already connected. */
+    fun start(demo: Boolean = false) {
+        if (demo) {
+            isDemo = true
+            transport = DemoServerTransport()
+            link = DemoServerTransport.link
+            return
+        }
         val saved = secrets.read(KEY) ?: return
         link = runCatching { json.decodeFromString(JadeServerLink.serializer(), saved) }.getOrNull()
     }
@@ -85,6 +97,7 @@ class JadeServerModel(
     }
 
     fun disconnect() {
+        if (isDemo) return
         secrets.delete(KEY)
         link = null
         health = null
@@ -113,6 +126,10 @@ class JadeServerModel(
     suspend fun libraryHealth(): LibraryHealth = perform { it.libraryHealth() }
     suspend fun playsSummary(): PlaysSummary = perform { it.playsSummary() }
     suspend fun indexLibrary() = perform { it.indexLibrary() }
+    suspend fun libraryCheckup(): LibraryCheckup = perform { it.libraryCheckup() }
+    suspend fun moveToTrash(folders: List<String>): List<MovedCopy> = perform { it.moveToTrash(folders) }
+    suspend fun trash(): List<TrashItem> = perform { it.trash() }
+    suspend fun restore(item: TrashItem) = perform { it.restore(item) }
 
     /** Sends finished plays to the server, signing in again if needed. */
     suspend fun sendPlays(plays: List<PlayUpload>) { perform { it.sendPlays(plays) } }

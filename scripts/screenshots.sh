@@ -22,5 +22,9 @@ shot artista --ez demoArtist true
 shot player --ez demoPlayer true
 shot coda --ez demoPlayer true --es demoPlayerMode queue
 shot testi --ez demoPlayer true --es demoPlayerMode lyrics
+shot cerca-online --es demoRoute online
+shot richieste --es demoRoute requests
+shot richiesta --es demoRoute request
+shot controllo --es demoRoute checkup
 adb logcat -d -t 400 '*:E' > "$OUT/errors.txt" || true
 ls -la "$OUT"

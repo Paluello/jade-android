@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.filled.HealthAndSafety
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LibraryAdd
 import androidx.compose.material.icons.filled.Refresh
@@ -65,7 +66,9 @@ import me.paluello.jade.core.server.CatalogAlbumDetail
 import me.paluello.jade.core.server.CatalogArtist
 import me.paluello.jade.core.server.CatalogSong
 import me.paluello.jade.core.server.CatalogTrack
+import me.paluello.jade.core.server.JadeServerError
 import me.paluello.jade.core.server.JadeServerLink
+import me.paluello.jade.core.server.OwnedAlbum
 import me.paluello.jade.core.server.jadeServerMessage
 import me.paluello.jade.server.JadeServerModel
 import me.paluello.jade.ui.Danger
@@ -142,6 +145,8 @@ fun OnlineSearchScreen(query: String) {
     var error by remember { mutableStateOf<String?>(null) }
     var sending by remember { mutableStateOf(setOf<String>()) }
     var requested by remember { mutableStateOf(setOf<String>()) }
+    // Albums the server said are already in the library when asked for.
+    var owned by remember { mutableStateOf(setOf<String>()) }
 
     LaunchedEffect(query) {
         isLoading = true
@@ -161,9 +166,17 @@ fun OnlineSearchScreen(query: String) {
 
     fun request(album: CatalogAlbum) = scope.launch {
         sending = sending + album.id
-        if (runCatching { server.perform { it.requestAlbum(album.id, null) } }.isSuccess) {
+        try {
+            server.perform { it.requestAlbum(album.id, null) }
             requested = requested + album.id
             server.refreshSummary()
+        } catch (e: JadeServerError.AlreadyInLibrary) {
+            // The server found it under another name: no download. "Richiedi comunque" is in the album page.
+            owned = owned + album.id
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // The badge goes back to "Richiedi" and the person can try again.
         }
         sending = sending - album.id
     }
@@ -213,7 +226,7 @@ fun OnlineSearchScreen(query: String) {
                                     Text(listOfNotNull(album.artist, album.year?.toString(), album.kind).filter { it.isNotEmpty() }.joinToString(" · "),
                                         style = MaterialTheme.typography.bodySmall, color = Secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
-                                RequestBadge(album.inLibrary == true, album.isRequested || album.id in requested, album.id in sending) { request(album) }
+                                RequestBadge(album.inLibrary == true || album.id in owned, album.isRequested || album.id in requested, album.id in sending) { request(album) }
                             }
                         }
                     }
@@ -247,6 +260,25 @@ fun OnlineAlbumScreen(route: Route.CatalogAlbumPage) {
     var isSending by remember { mutableStateOf(false) }
     var sentRequestId by remember { mutableStateOf<Int?>(null) }
     var editionMenu by remember { mutableStateOf(false) }
+    var owned by remember { mutableStateOf<OwnedAlbum?>(null) }
+    var confirmsForce by remember { mutableStateOf(false) }
+
+    fun request(a: CatalogAlbumDetail, chosen: String?, force: Boolean = false) = scope.launch {
+        isSending = true
+        try {
+            sentRequestId = server.perform { it.requestAlbum(a.id, chosen, force) }.request.id
+            error = null
+            server.refreshSummary()
+        } catch (e: JadeServerError.AlreadyInLibrary) {
+            owned = e.album
+            error = null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            error = e.jadeServerMessage
+        }
+        isSending = false
+    }
 
     LaunchedEffect(route.id) {
         try { album = server.perform { it.album(route.id) } } catch (e: CancellationException) { throw e } catch (e: Exception) { error = e.jadeServerMessage }
@@ -273,27 +305,23 @@ fun OnlineAlbumScreen(route: Route.CatalogAlbumPage) {
             item {
                 FormSection {
                     val requestId = sentRequestId ?: a.requestId
+                    val found = owned
                     when {
-                        a.inLibrary == true -> Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.CheckCircle, null, tint = Secondary); Spacer(Modifier.width(10.dp)); Text("È già nella tua libreria", color = Secondary)
-                        }
                         requestId != null -> FormButton("Richiesto: vedi lo stato", Icons.Filled.Schedule) { navigator.push(Route.RequestPage(requestId)) }
+                        a.inLibrary == true || found != null -> {
+                            Column(Modifier.padding(16.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Filled.CheckCircle, null, tint = Secondary); Spacer(Modifier.width(10.dp)); Text("È già nella tua libreria", color = Secondary)
+                                }
+                                if (found != null && (found.name != a.title || found.artist != a.artist)) {
+                                    Text("Come «${found.name}» di ${found.artist}", style = MaterialTheme.typography.bodySmall, color = Secondary, modifier = Modifier.padding(start = 34.dp))
+                                }
+                            }
+                            FormButton("Richiedi comunque…", Icons.Filled.AddCircle, enabled = !isSending && edition != null) { confirmsForce = true }
+                        }
                         else -> FormButton("Richiedi questo album", Icons.Filled.AddCircle, enabled = !isSending && edition != null, trailing = {
                             if (isSending) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                        }) {
-                            scope.launch {
-                                isSending = true
-                                try {
-                                    val chosen = edition?.id
-                                    sentRequestId = server.perform { it.requestAlbum(a.id, chosen) }.request.id
-                                    error = null
-                                    server.refreshSummary()
-                                } catch (e: Exception) {
-                                    error = e.jadeServerMessage
-                                }
-                                isSending = false
-                            }
-                        }
+                        }) { request(a, edition?.id) }
                     }
                     error?.let { Text(it, color = Danger, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
                 }
@@ -316,6 +344,23 @@ fun OnlineAlbumScreen(route: Route.CatalogAlbumPage) {
             }
         }
     }
+
+    val current = album
+    if (confirmsForce && current != null) {
+        AlertDialog(
+            onDismissRequest = { confirmsForce = false },
+            title = { Text("Ce l'hai già. Richiederlo comunque?") },
+            text = { Text("Avrai due copie dello stesso album. Ha senso solo se vuoi un'altra edizione; i doppioni li trovi poi in Account › Jade-Server › Controllo libreria.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmsForce = false
+                    val chosen = (current.editions.firstOrNull { it.id == editionId } ?: current.defaultEdition)?.id
+                    request(current, chosen, force = true)
+                }) { Text("Richiedi comunque") }
+            },
+            dismissButton = { TextButton(onClick = { confirmsForce = false }) { Text("Annulla") } },
+        )
+    }
 }
 
 /** An artist from the catalog: their albums, studio albums first, and a button to request them all. */
@@ -331,10 +376,13 @@ fun OnlineArtistScreen(route: Route.CatalogArtistPage) {
     var confirmsAll by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var requested by remember { mutableStateOf(setOf<String>()) }
+    // Albums the server found in the library when asked for (under another name, say).
+    var owned by remember { mutableStateOf(setOf<String>()) }
+    var notice by remember { mutableStateOf<String?>(null) }
 
     // Studio albums (no Live, Compilation...) not in the library and not requested yet.
     val missing = albums.filter {
-        it.type == "Album" && it.secondaryTypes.isNullOrEmpty() && it.inLibrary != true && !it.isRequested && it.id !in requested
+        it.type == "Album" && it.secondaryTypes.isNullOrEmpty() && it.inLibrary != true && it.id !in owned && !it.isRequested && it.id !in requested
     }
 
     LaunchedEffect(route.id) {
@@ -353,13 +401,26 @@ fun OnlineArtistScreen(route: Route.CatalogArtistPage) {
     fun requestAll() = scope.launch {
         val list = missing
         error = null
+        notice = null
         progress = 0 to list.size
         var failed = 0
+        var skipped = 0
         list.forEachIndexed { index, album ->
-            if (runCatching { server.perform { it.requestAlbum(album.id, null) } }.isSuccess) requested = requested + album.id else failed++
+            try {
+                server.perform { it.requestAlbum(album.id, null) }
+                requested = requested + album.id
+            } catch (e: JadeServerError.AlreadyInLibrary) {
+                skipped++
+                owned = owned + album.id
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                failed++
+            }
             progress = (index + 1) to list.size
         }
         progress = null
+        if (skipped > 0) notice = "$skipped li avevi già e li ho saltati."
         if (failed > 0) error = "$failed album non sono stati richiesti. Riprova tra poco."
         server.refreshSummary()
     }
@@ -373,8 +434,8 @@ fun OnlineArtistScreen(route: Route.CatalogArtistPage) {
                     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         RemoteCover(photo, route.id, Modifier.size(140.dp), cornerRadius = 70.dp)
                         Text(route.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                        val owned = albums.count { it.inLibrary == true }
-                        if (owned > 0) Text("Ne hai già $owned in libreria", style = MaterialTheme.typography.bodySmall, color = Secondary)
+                        val ownedCount = albums.count { it.inLibrary == true || it.id in owned }
+                        if (ownedCount > 0) Text("Ne hai già $ownedCount in libreria", style = MaterialTheme.typography.bodySmall, color = Secondary)
                     }
                 }
                 item {
@@ -389,6 +450,7 @@ fun OnlineArtistScreen(route: Route.CatalogArtistPage) {
                             }
                             else -> FormButton("Richiedi tutta la discografia", Icons.Filled.LibraryAdd) { confirmsAll = true }
                         }
+                        notice?.let { Text(it, color = Secondary, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
                         error?.let { Text(it, color = Danger, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
                     }
                 }
@@ -400,7 +462,7 @@ fun OnlineArtistScreen(route: Route.CatalogArtistPage) {
                         Text(album.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(listOfNotNull(album.year?.toString(), album.kind).filter { it.isNotEmpty() }.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = Secondary)
                     }
-                    if (album.inLibrary == true) Icon(Icons.Filled.CheckCircle, "In libreria", tint = Jade)
+                    if (album.inLibrary == true || album.id in owned) Icon(Icons.Filled.CheckCircle, "In libreria", tint = Jade)
                     else if (album.isRequested || album.id in requested) Icon(Icons.Filled.Schedule, "Richiesto", tint = Jade)
                 }
             }
@@ -450,7 +512,7 @@ fun JadeServerSection() {
         else "Jade-Server è facoltativo: aggiunge la ricerca online e le richieste di album. Si installa accanto a Jellyfin, e l'accesso è lo stesso di Jellyfin.",
     ) {
         if (link != null) {
-            Connected(link, onSuggestions = { navigator.push(Route.Suggestions) }, onDisconnect = { confirmsDisconnect = true })
+            Connected(link, onSuggestions = { navigator.push(Route.Suggestions) }, onCheckup = { navigator.push(Route.Checkup) }, onDisconnect = { confirmsDisconnect = true })
         } else {
             when (val d = server.discovery) {
                 JadeServerModel.Discovery.Idle, JadeServerModel.Discovery.Searching -> Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -490,7 +552,7 @@ fun JadeServerSection() {
         }
     }
 
-    if (server.isConnected && !responsibleUseSeen) {
+    if (server.isConnected && !responsibleUseSeen && !model.isDemo) {
         AlertDialog(
             onDismissRequest = { responsibleUseSeen = true; model.settings.responsibleUseSeen = true },
             title = { Text("Prima di richiedere") },
@@ -510,7 +572,7 @@ fun JadeServerSection() {
 }
 
 @Composable
-private fun Connected(link: JadeServerLink, onSuggestions: () -> Unit, onDisconnect: () -> Unit) {
+private fun Connected(link: JadeServerLink, onSuggestions: () -> Unit, onCheckup: () -> Unit, onDisconnect: () -> Unit) {
     val health = model.jadeServer.health
     LabeledRow("Collegato a", ServerAddress.host(link.baseUrl))
     if (health != null) {
@@ -527,5 +589,6 @@ private fun Connected(link: JadeServerLink, onSuggestions: () -> Unit, onDisconn
         LabeledRow("Server") { StatusDot(false) }
     }
     FormButton("Suggerimenti", Icons.Filled.Storage, onClick = onSuggestions)
+    if (link.user.isAdmin) FormButton("Controllo libreria", Icons.Filled.HealthAndSafety, onClick = onCheckup)
     FormButton("Scollega", destructive = true, onClick = onDisconnect)
 }

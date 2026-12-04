@@ -93,3 +93,17 @@ object Format {
 
     fun songs(count: Int): String = if (count == 1) "1 brano" else "$count brani"
 }
+
+/** Which files the Android player plays as they are. The rest Jellyfin converts to AAC and sends as HLS. */
+object PlaybackFormats {
+    private val direct = setOf("opus", "webm", "mp3", "aac", "m4a", "m4b", "mp4", "mov", "flac", "ogg", "oga", "wav")
+
+    /**
+     * True when the server will send the file as it is. Jellyfin gives the container as "flac" or "mov,mp4,m4a":
+     * any match counts. Unknown containers count as direct, as before.
+     */
+    fun playsDirectly(container: String?): Boolean {
+        val parts = container?.lowercase()?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
+        return parts.isEmpty() || parts.any { it in direct }
+    }
+}

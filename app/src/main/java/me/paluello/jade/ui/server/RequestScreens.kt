@@ -95,6 +95,7 @@ object RequestText {
         "download_failed" -> "Download non riuscito"
         "verification_failed" -> "I file non corrispondono all'album"
         "already_exists" -> "Una cartella con questo nome è già in libreria"
+        "already_in_library" -> "Ce l'hai già in libreria: non ho scaricato niente"
         "import_failed" -> "Non sono riuscito a metterlo in libreria"
         else -> "Non riuscito"
     }
@@ -379,7 +380,12 @@ fun RequestDetailScreen(id: Int) {
                             FormButton("Va bene, tienilo", Icons.Filled.Check, enabled = !isActing) { act { it.approve(r.id) } }
                             FormButton("Non va bene…", Icons.Filled.Close, destructive = true, enabled = !isActing) { asksReject = true }
                         }
-                        State.FAILED, State.REJECTED, State.CANCELLED -> FormButton("Riprova", Icons.Filled.Refresh, enabled = !isActing) { act { it.retry(r.id) } }
+                        State.FAILED -> if (r.errorCode == "already_in_library") {
+                            FormButton("Scarica comunque", Icons.Filled.Download, enabled = !isActing) { act { it.retry(r.id) } }
+                        } else {
+                            FormButton("Riprova", Icons.Filled.Refresh, enabled = !isActing) { act { it.retry(r.id) } }
+                        }
+                        State.REJECTED, State.CANCELLED -> FormButton("Riprova", Icons.Filled.Refresh, enabled = !isActing) { act { it.retry(r.id) } }
                         State.QUEUED, State.SEARCHING, State.DOWNLOADING, State.NEEDS_PICK, State.REFRESHING, State.VERIFYING ->
                             FormButton("Annulla richiesta", Icons.Filled.Close, destructive = true, enabled = !isActing) { act { it.cancel(r.id) } }
                         State.APPROVED -> if (album != null) FormButton("Apri nella libreria", Icons.Filled.LibraryMusic) { navigator.push(Route.AlbumPage(album)) }

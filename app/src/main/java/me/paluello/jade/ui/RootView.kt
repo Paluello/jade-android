@@ -52,6 +52,8 @@ data class DemoOptions(
     val artist: Boolean = false,
     val player: Boolean = false,
     val playerMode: String? = null,
+    /** online | requests | request | checkup: opens a Jade-Server page (screenshots, demo server). */
+    val route: String? = null,
 )
 
 @Composable
@@ -75,7 +77,12 @@ enum class AppTab(val title: String) { HOME("Home"), LIBRARY("Libreria"), SEARCH
 fun RootTabs(demo: DemoOptions) {
     var tab by remember {
         mutableStateOf(
-            when (demo.tab) {
+            when (demo.route) {
+                "online" -> AppTab.SEARCH
+                "requests", "request" -> AppTab.LIBRARY
+                "checkup" -> AppTab.ACCOUNT
+                else -> null
+            } ?: when (demo.tab) {
                 "library" -> AppTab.LIBRARY
                 "search" -> AppTab.SEARCH
                 "account" -> AppTab.ACCOUNT
@@ -94,6 +101,12 @@ fun RootTabs(demo: DemoOptions) {
         val home = navigators.getValue(AppTab.HOME)
         if (demo.album && home.stack.isEmpty()) library.dao.album("demo-al-smiths")?.let { home.push(Route.AlbumPage(it)) }
         if (demo.artist && home.stack.isEmpty()) library.artistForAlbum("demo-al-bigthief")?.let { home.push(Route.ArtistPage(it)) }
+        when (demo.route) {
+            "online" -> navigators.getValue(AppTab.SEARCH).push(Route.OnlineSearch("Vento Basso"))
+            "requests" -> navigators.getValue(AppTab.LIBRARY).push(Route.Requests)
+            "request" -> navigators.getValue(AppTab.LIBRARY).apply { push(Route.Requests); push(Route.RequestPage(41)) }
+            "checkup" -> navigators.getValue(AppTab.ACCOUNT).push(Route.Checkup)
+        }
     }
 
     // "Vai all'album / all'artista" from a menu or the player: opens the page on the current tab (Account has no pages: Library takes it).
