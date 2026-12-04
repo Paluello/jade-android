@@ -106,12 +106,12 @@ class JadeServerClientTests {
     }
 
     @Test fun alreadyInLibraryIsMapped() = runTest {
-        val client = JadeServerClient("http://nas:8484", "t", transport(409, """{"error":{"code":"already_in_library","message":"x","album":{"name":"Capacity","artist":"Big Thief","how":"name"}}}"""))
+        val client = JadeServerClient("http://nas:8484", "t", transport(409, """{"error":{"code":"already_in_library","message":"x","album":{"name":"Capienza","artist":"Vento Basso","how":"name"}}}"""))
         try {
             client.requestAlbum("rg", null); fail()
         } catch (e: JadeServerError.AlreadyInLibrary) {
-            assertEquals("Capacity", e.album.name)
-            assertEquals("Ce l'hai già in libreria: Big Thief – Capacity.", e.italian)
+            assertEquals("Capienza", e.album.name)
+            assertEquals("Ce l'hai già in libreria: Vento Basso – Capienza.", e.italian)
         }
     }
 
@@ -132,7 +132,7 @@ class JadeServerClientTests {
         assertEquals(3, checkup.problemCount)
         assertTrue(checkup.duplicates[0].copies[0].recommended)
         assertEquals(5, client.requests().size)
-        assertEquals("Capacity", client.request(41).title)
+        assertEquals("Capienza", client.request(41).title)
         assertEquals(6, client.forYou().tracks.size)
         assertEquals("Jade-Server", client.health().name)
         assertEquals(11, client.album("demo-rg-capacity").editions.first().tracks.size)

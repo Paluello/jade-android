@@ -102,7 +102,7 @@ fun RootTabs(demo: DemoOptions) {
         if (demo.album && home.stack.isEmpty()) library.dao.album("demo-al-smiths")?.let { home.push(Route.AlbumPage(it)) }
         if (demo.artist && home.stack.isEmpty()) library.artistForAlbum("demo-al-bigthief")?.let { home.push(Route.ArtistPage(it)) }
         when (demo.route) {
-            "online" -> navigators.getValue(AppTab.SEARCH).push(Route.OnlineSearch("Big Thief"))
+            "online" -> navigators.getValue(AppTab.SEARCH).push(Route.OnlineSearch("Vento Basso"))
             "requests" -> navigators.getValue(AppTab.LIBRARY).push(Route.Requests)
             "request" -> navigators.getValue(AppTab.LIBRARY).apply { push(Route.Requests); push(Route.RequestPage(41)) }
             "checkup" -> navigators.getValue(AppTab.ACCOUNT).push(Route.Checkup)
