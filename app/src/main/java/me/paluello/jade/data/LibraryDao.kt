@@ -141,6 +141,23 @@ interface LibraryDao {
     @Query("SELECT * FROM playlist WHERE name LIKE :pattern ORDER BY sortName LIMIT :limit")
     suspend fun searchPlaylists(pattern: String, limit: Int): List<Playlist>
 
+    // Ascolta insieme: what a guest finds in the host's library (same order as on iPhone).
+
+    @Query("SELECT * FROM album ORDER BY dateCreated DESC LIMIT :limit")
+    suspend fun recentAlbums(limit: Int): List<Album>
+
+    @Query(
+        """SELECT * FROM album WHERE name LIKE :pattern OR albumArtistName LIKE :pattern
+        ORDER BY (name LIKE :pattern) DESC, albumArtistName, year DESC, sortName LIMIT :limit""",
+    )
+    suspend fun roomAlbums(pattern: String, limit: Int): List<Album>
+
+    @Query(
+        """SELECT * FROM track WHERE name LIKE :pattern OR artistNames LIKE :pattern OR albumArtistName LIKE :pattern
+        ORDER BY (name LIKE :pattern) DESC, playCount DESC, name LIMIT :limit""",
+    )
+    suspend fun roomTracks(pattern: String, limit: Int): List<Track>
+
     @Query(
         """SELECT track.*, lyric.lines AS lyricLines FROM track JOIN lyric ON lyric.trackId = track.id
         WHERE lyric.searchText LIKE :folded AND track.name NOT LIKE :raw AND track.hasLyrics IS NOT 0

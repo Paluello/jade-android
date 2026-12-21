@@ -59,6 +59,8 @@ class PlayerModel(private val context: Context, private val settings: Settings) 
     val index: Int get() = playQueue.index
     val current: Track? get() = playQueue.current
     val hasNext: Boolean get() = playQueue.hasNext
+    /** Where the song is now, read from the player (not the twice-a-second copy in [currentTime]). */
+    val exactPosition: Double get() = if (current == null) 0.0 else exo.currentPosition.coerceAtLeast(0) / 1000.0
 
     /** Whether the current song plays from the device. */
     var isLocal by mutableStateOf(false)

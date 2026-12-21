@@ -24,6 +24,9 @@ import me.paluello.jade.core.jellyfin.JellyfinSession
 import me.paluello.jade.core.jellyfin.JellyfinUrls
 import me.paluello.jade.core.jellyfin.Lyrics
 import me.paluello.jade.core.jellyfin.ServerDiscovery
+import me.paluello.jade.core.jam.JamInvite
+import me.paluello.jade.jam.JamGuestModel
+import me.paluello.jade.jam.JamHostModel
 import me.paluello.jade.core.server.PlayUpload
 import me.paluello.jade.core.server.SuggestionList
 import me.paluello.jade.data.Album
@@ -123,6 +126,19 @@ class AppModel(private val context: Context) {
     val jadeServer = JadeServerModel(secrets, transport) { session }
     /** "Fuori casa": Jellyfin through Jade-Server's iroh bridge when home does not answer. */
     val bridge = BridgeModel(scope) { customRelay }
+    /** "Ascolta insieme": the room this phone opens, and the one it joins as a guest. */
+    val jamHost = JamHostModel(this, scope)
+    val jamGuest = JamGuestModel(context, scope) { customRelay }
+    /** "Entra con un invito": from a jade://jam link (QR) or from the welcome screen; null when closed. */
+    var jamJoin by mutableStateOf<JamJoinRequest?>(null)
+    /** The name the others see in a room; Jellyfin's user name when empty. */
+    var jamName by mutableStateOf(settings.prefs.getString(JAM_NAME_KEY, null) ?: "")
+        private set
+
+    fun setJamName(name: String) {
+        jamName = name.trim()
+        settings.prefs.edit().putString(JAM_NAME_KEY, jamName).apply()
+    }
     private var routeJob: Job? = null
     private var retryJob: Job? = null
 
@@ -259,6 +275,7 @@ class AppModel(private val context: Context) {
 
     /** Signs out at once (the login screen shows right away), then cleans up. */
     fun signOut() {
+        scope.launch { jamHost.close() }
         player.stop()
         val running = syncJob
         running?.cancel()
@@ -797,6 +814,10 @@ class AppModel(private val context: Context) {
             showsServerSetup = true
             return
         }
+        JamInvite.parse(text)?.let { invite ->
+            if (jamGuest.isActive || jamHost.isOpen) return
+            jamJoin = JamJoinRequest(invite)
+        }
     }
 
     // endregion
@@ -822,7 +843,11 @@ class AppModel(private val context: Context) {
         private const val SESSION_KEY = "jellyfin.session"
         private const val ROUTE_KEY = "jade.connection.route"
         const val RELAY_KEY = "jam.relay"
+        const val JAM_NAME_KEY = "jam.name"
         private const val LYRICS_CHANGES_KEY = "jadeserver.lyricsChangesUntil"
         private val json = Json { ignoreUnknownKeys = true }
     }
 }
+
+/** The "Entra con un invito" sheet: with the invite when opened from a link, empty from the welcome screen. */
+data class JamJoinRequest(val invite: JamInvite.Parsed? = null)

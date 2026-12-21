@@ -41,6 +41,9 @@ import me.paluello.jade.ui.login.LoginScreen
 import me.paluello.jade.ui.player.MiniPlayer
 import me.paluello.jade.ui.player.PlayerMode
 import me.paluello.jade.ui.player.PlayerScreen
+import me.paluello.jade.jam.JamGuestModel
+import me.paluello.jade.ui.jam.JamGuestScreen
+import me.paluello.jade.ui.jam.JamJoinSheet
 import me.paluello.jade.ui.settings.JadeServerSetup
 import me.paluello.jade.ui.settings.SettingsScreen
 import me.paluello.jade.ui.screens.HomeScreen
@@ -74,6 +77,11 @@ fun RootView(demo: DemoOptions) {
             is AppModel.Phase.Failed -> Box(Modifier.fillMaxSize().statusBarsPadding(), contentAlignment = Alignment.Center) {
                 EmptyState("Jade non riesce ad aprire la libreria", Icons.Filled.Warning, phase.message)
             }
+        }
+        // Ascolta insieme: the invite sheet and the room as a guest, also before signing in to Jellyfin.
+        model.jamJoin?.let { request -> JamJoinSheet(request) { model.jamJoin = null } }
+        AnimatedVisibility(model.jamGuest.status != JamGuestModel.Status.Idle, enter = slideInVertically { it }, exit = slideOutVertically { it }) {
+            JamGuestScreen()
         }
     }
 }

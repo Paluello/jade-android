@@ -63,6 +63,16 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- Ascolta insieme as a guest: the host's music, with the screen off. -->
+        <service
+            android:name=".jam.JamGuestService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </service>
+
         <service
             android:name=".player.PlaybackService"
             android:exported="true"

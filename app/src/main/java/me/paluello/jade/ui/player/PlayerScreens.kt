@@ -52,6 +52,7 @@ import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.SpeakerGroup
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material3.CircularProgressIndicator
@@ -184,20 +185,25 @@ private fun TitleMenu(compact: Boolean, modifier: Modifier) {
     val player = model.player
     var menu by remember { mutableStateOf(false) }
     val track = player.current
+    var showsJam by remember { mutableStateOf(false) }
     Box(modifier) {
-        Column(Modifier.fillMaxWidth().clickable(enabled = track != null) { menu = true }, verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp)) {
+        Column(Modifier.fillMaxWidth().clickable { menu = true }, verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp)) {
             Text(track?.name ?: "Niente in riproduzione", color = Color.White, fontWeight = FontWeight.Bold, fontSize = if (compact) 17.sp else 24.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(track?.artistLine ?: "", color = Color.White.copy(alpha = 0.6f), fontSize = if (compact) 15.sp else 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (track != null) {
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            if (track != null) {
                 if (track.albumId != null) MenuItem("Vai all'album", Icons.Filled.Album) { menu = false; model.openAlbum(track) }
                 MenuItem("Vai all'artista", Icons.Filled.Mic) { menu = false; model.openArtist(track) }
                 HorizontalDivider()
                 TrackActionItems(track, onDismiss = { menu = false }, showsNavigation = false)
+                HorizontalDivider()
             }
+            val host = model.jamHost
+            MenuItem(if (host.isOpen) "Ascolta insieme · ${host.guests.size}" else "Ascolta insieme", Icons.Filled.Groups) { menu = false; showsJam = true }
         }
     }
+    if (showsJam) me.paluello.jade.ui.jam.JamHostSheet { showsJam = false }
 }
 
 @Composable

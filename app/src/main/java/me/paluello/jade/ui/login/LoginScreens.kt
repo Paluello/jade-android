@@ -1,5 +1,6 @@
 package me.paluello.jade.ui.login
 
+import androidx.compose.material.icons.filled.Groups
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
@@ -123,6 +124,11 @@ private fun WelcomeStep(start: () -> Unit) {
         }
         Spacer(Modifier.weight(1f))
         YellowButton("Inizia", onClick = start)
+        // A friend's room needs no Jellyfin account: the music comes from their phone.
+        TextButton(onClick = { model.jamJoin = me.paluello.jade.JamJoinRequest() }, modifier = Modifier.padding(top = 6.dp).fillMaxWidth().height(44.dp)) {
+            Icon(Icons.Filled.Groups, null, tint = Jade, modifier = Modifier.size(18.dp))
+            Text("  Ho un invito ad ascoltare insieme", color = Jade, fontSize = 15.sp)
+        }
     }
 }
 
