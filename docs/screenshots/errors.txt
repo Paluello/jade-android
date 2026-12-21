@@ -1,7 +1,10 @@
---------- beginning of system
-12-04 15:26:50.618   518  3267 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
 --------- beginning of main
-12-04 15:26:53.500   518   546 E system_server: No package ID 7f found for resource ID 0x7f080107.
-12-04 15:26:53.500   518   546 E system_server: No package ID 7f found for resource ID 0x7f150560.
-12-04 15:26:54.674   399   399 E BpTransactionCompletedListener: Failed to transact (-32)
-12-04 15:26:58.237   518  3267 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+12-21 02:13:20.128  5474  5633 E Pay     : [Migration operation] Active tapandpay account not found! [CONTEXT service_id=198 ]
+12-21 02:13:20.318  5474  5597 E WorkSourceUtil: Could not find package: com.google.android.gms.westworld
+12-21 02:13:20.513   825  6690 E RoleControllerServiceImpl: Default/fallback role holder package doesn't qualify for the role, package: com.google.android.gms.supervision, role: android.app.role.SYSTEM_SUPERVISION
+12-21 02:13:20.514   825  6690 E RoleControllerServiceImpl: Default/fallback role holder package doesn't qualify for the role, package: com.google.android.gms, role: android.app.role.SYSTEM_CALL_STREAMING
+12-21 02:13:20.558  5474  5600 E WakeLock: DG:service ** IS FORCE-RELEASED ON TIMEOUT **
+--------- beginning of system
+12-21 02:13:21.324   517  3598 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+12-21 02:13:22.962   517   543 E system_server: No package ID 7f found for resource ID 0x7f080107.
+12-21 02:13:22.962   517   543 E system_server: No package ID 7f found for resource ID 0x7f150560.
