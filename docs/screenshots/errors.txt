@@ -1,74 +1,13 @@
---------- beginning of system
-12-21 10:40:14.010   523  3278 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
 --------- beginning of main
-12-21 10:40:17.245  1778  1778 E A       : Task 255 failed or timed out. Client 7821524546213604 disconnecting from SearchService!
-12-21 10:40:17.245  1778  1778 E A       : java.util.concurrent.CancellationException: Task was cancelled.
-12-21 10:40:17.245  1778  1778 E A       : 	at com.google.common.util.concurrent.d.s(PG:3)
-12-21 10:40:17.245  1778  1778 E A       : 	at com.google.common.util.concurrent.d.get(PG:4)
-12-21 10:40:17.245  1778  1778 E A       : 	at com.google.common.util.concurrent.eb.a(PG:1)
-12-21 10:40:17.245  1778  1778 E A       : 	at com.google.common.util.concurrent.ci.r(PG:2)
-12-21 10:40:17.245  1778  1778 E A       : 	at com.google.common.util.concurrent.cb.run(PG:4)
-12-21 10:40:17.245  1778  1778 E A       : 	at com.google.android.apps.gsa.shared.util.c.a.ba.run(PG:1)
-12-21 10:40:17.245  1778  1778 E A       : 	at android.os.Handler.handleCallback(Handler.java:958)
-12-21 10:40:17.245  1778  1778 E A       : 	at android.os.Handler.dispatchMessage(Handler.java:99)
-12-21 10:40:17.245  1778  1778 E A       : 	at android.os.Looper.loopOnce(Looper.java:205)
-12-21 10:40:17.245  1778  1778 E A       : 	at android.os.Looper.loop(Looper.java:294)
-12-21 10:40:17.245  1778  1778 E A       : 	at android.app.ActivityThread.main(ActivityThread.java:8177)
-12-21 10:40:17.245  1778  1778 E A       : 	at java.lang.reflect.Method.invoke(Native Method)
-12-21 10:40:17.245  1778  1778 E A       : 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:552)
-12-21 10:40:17.245  1778  1778 E A       : 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:971)
-12-21 10:40:17.251  1778  5692 E BgTaskExecutorImpl: PERIODIC background task MDD_CELLULAR_CHARGING_TASK was cancelled.
-12-21 10:40:17.251  1778  5692 E BgTaskExecutorImpl: java.util.concurrent.CancellationException: Task was cancelled.
-12-21 10:40:17.251  1778  5692 E BgTaskExecutorImpl: 	at com.google.common.util.concurrent.d.s(PG:3)
-12-21 10:40:17.251  1778  5692 E BgTaskExecutorImpl: 	at com.google.common.util.concurrent.d.get(PG:4)
-12-21 10:40:17.251  1778  5692 E BgTaskExecutorImpl: 	at com.google.common.util.concurrent.eb.a(PG:1)
-12-21 10:40:17.251  1778  5692 E BgTaskExecutorImpl: 	at com.google.common.util.concurrent.ci.r(PG:2)
-12-21 10:40:17.251  1778  5692 E BgTaskExecutorImpl: 	at com.google.common.util.concurrent.cb.run(PG:4)
-12-21 10:40:17.251  1778  5692 E BgTaskExecutorImpl: 	at com.google.android.apps.gsa.shared.util.c.a.cf.b(PG:1)
-12-21 10:40:17.251  1778  5692 E BgTaskExecutorImpl: 	at com.google.android.apps.gsa.shared.util.c.a.ci.run(PG:1)
-12-21 10:40:17.251  1778  5692 E BgTaskExecutorImpl: 	at com.google.android.libraries.i.ae.run(PG:1)
-12-21 10:40:17.251  1778  5692 E BgTaskExecutorImpl: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
-12-21 10:40:17.251  1778  5692 E BgTaskExecutorImpl: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
-12-21 10:40:17.251  1778  5692 E BgTaskExecutorImpl: 	at com.google.android.libraries.i.i.run(PG:2)
-12-21 10:40:17.251  1778  5692 E BgTaskExecutorImpl: 	at com.google.android.libraries.i.p.run(PG:4)
-12-21 10:40:17.251  1778  5692 E BgTaskExecutorImpl: 	at java.lang.Thread.run(Thread.java:1012)
-12-21 10:40:17.752  1778  1778 E A       : Task 255 failed or timed out. Client 7821524546213632 disconnecting from SearchService!
-12-21 10:40:17.752  1778  1778 E A       : java.util.concurrent.CancellationException: Task was cancelled.
-12-21 10:40:17.752  1778  1778 E A       : 	at com.google.common.util.concurrent.d.s(PG:3)
-12-21 10:40:17.752  1778  1778 E A       : 	at com.google.common.util.concurrent.d.get(PG:4)
-12-21 10:40:17.752  1778  1778 E A       : 	at com.google.common.util.concurrent.eb.a(PG:1)
-12-21 10:40:17.752  1778  1778 E A       : 	at com.google.common.util.concurrent.ci.r(PG:2)
-12-21 10:40:17.752  1778  1778 E A       : 	at com.google.common.util.concurrent.cb.run(PG:4)
-12-21 10:40:17.752  1778  1778 E A       : 	at com.google.android.apps.gsa.shared.util.c.a.ba.run(PG:1)
-12-21 10:40:17.752  1778  1778 E A       : 	at android.os.Handler.handleCallback(Handler.java:958)
-12-21 10:40:17.752  1778  1778 E A       : 	at android.os.Handler.dispatchMessage(Handler.java:99)
-12-21 10:40:17.752  1778  1778 E A       : 	at android.os.Looper.loopOnce(Looper.java:205)
-12-21 10:40:17.752  1778  1778 E A       : 	at android.os.Looper.loop(Looper.java:294)
-12-21 10:40:17.752  1778  1778 E A       : 	at android.app.ActivityThread.main(ActivityThread.java:8177)
-12-21 10:40:17.752  1778  1778 E A       : 	at java.lang.reflect.Method.invoke(Native Method)
-12-21 10:40:17.752  1778  1778 E A       : 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:552)
-12-21 10:40:17.752  1778  1778 E A       : 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:971)
-12-21 10:40:17.758  1778  5691 E BgTaskExecutorImpl: PERIODIC background task MDD_WIFI_CHARGING_TASK was cancelled.
-12-21 10:40:17.758  1778  5691 E BgTaskExecutorImpl: java.util.concurrent.CancellationException: Task was cancelled.
-12-21 10:40:17.758  1778  5691 E BgTaskExecutorImpl: 	at com.google.common.util.concurrent.d.s(PG:3)
-12-21 10:40:17.758  1778  5691 E BgTaskExecutorImpl: 	at com.google.common.util.concurrent.d.get(PG:4)
-12-21 10:40:17.758  1778  5691 E BgTaskExecutorImpl: 	at com.google.common.util.concurrent.eb.a(PG:1)
-12-21 10:40:17.758  1778  5691 E BgTaskExecutorImpl: 	at com.google.common.util.concurrent.ci.r(PG:2)
-12-21 10:40:17.758  1778  5691 E BgTaskExecutorImpl: 	at com.google.common.util.concurrent.cb.run(PG:4)
-12-21 10:40:17.758  1778  5691 E BgTaskExecutorImpl: 	at com.google.android.apps.gsa.shared.util.c.a.cf.b(PG:1)
-12-21 10:40:17.758  1778  5691 E BgTaskExecutorImpl: 	at com.google.android.apps.gsa.shared.util.c.a.ci.run(PG:1)
-12-21 10:40:17.758  1778  5691 E BgTaskExecutorImpl: 	at com.google.android.libraries.i.ae.run(PG:1)
-12-21 10:40:17.758  1778  5691 E BgTaskExecutorImpl: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
-12-21 10:40:17.758  1778  5691 E BgTaskExecutorImpl: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
-12-21 10:40:17.758  1778  5691 E BgTaskExecutorImpl: 	at com.google.android.libraries.i.i.run(PG:2)
-12-21 10:40:17.758  1778  5691 E BgTaskExecutorImpl: 	at com.google.android.libraries.i.p.run(PG:4)
-12-21 10:40:17.758  1778  5691 E BgTaskExecutorImpl: 	at java.lang.Thread.run(Thread.java:1012)
-12-21 10:40:18.161  1778  5691 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.googlequicksearchbox/files/datadownload/shared/public/datadownloadfile_1797849534692
-12-21 10:40:18.163  1778  5688 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.googlequicksearchbox/files/datadownload/shared/public/datadownloadfile_1797849534691
-12-21 10:40:18.202  1778  5692 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.googlequicksearchbox/files/datadownload/shared/public/datadownloadfile_1797849534686
-12-21 10:40:18.582  1778  5691 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.googlequicksearchbox/files/datadownload/shared/public/datadownloadfile_1797849534687
-12-21 10:40:18.983   403   403 E BpTransactionCompletedListener: Failed to transact (-32)
-12-21 10:40:19.229  1778  5688 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.googlequicksearchbox/files/datadownload/shared/public/datadownloadfile_1797849534688
-12-21 10:40:20.063  1778  5692 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.googlequicksearchbox/files/datadownload/shared/public/datadownloadfile_1797849534689
-12-21 10:40:20.285  1778  5691 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.googlequicksearchbox/files/datadownload/shared/public/datadownloadfile_1797849534690
-12-21 10:40:22.454   523  3278 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+12-21 10:55:10.060   400   400 E BpTransactionCompletedListener: Failed to transact (-32)
+12-21 10:55:10.072  5433  5680 E WakeLock: DG:service ** IS FORCE-RELEASED ON TIMEOUT **
+12-21 10:55:10.183   829  6587 E RoleControllerServiceImpl: Default/fallback role holder package doesn't qualify for the role, package: com.google.android.gms.supervision, role: android.app.role.SYSTEM_SUPERVISION
+12-21 10:55:10.185   829  6587 E RoleControllerServiceImpl: Default/fallback role holder package doesn't qualify for the role, package: com.google.android.gms, role: android.app.role.SYSTEM_CALL_STREAMING
+12-21 10:55:10.243  5433  5513 E Pay     : [Migration operation] Active tapandpay account not found! [CONTEXT service_id=198 ]
+12-21 10:55:10.410  5433  5545 E WorkSourceUtil: Could not find package: com.google.android.gms.westworld
+12-21 10:55:11.234   829  6587 E RoleControllerServiceImpl: Default/fallback role holder package doesn't qualify for the role, package: com.google.android.gms.supervision, role: android.app.role.SYSTEM_SUPERVISION
+12-21 10:55:11.235   829  6587 E RoleControllerServiceImpl: Default/fallback role holder package doesn't qualify for the role, package: com.google.android.gms, role: android.app.role.SYSTEM_CALL_STREAMING
+12-21 10:55:12.462   520   546 E system_server: No package ID 7f found for resource ID 0x7f080107.
+12-21 10:55:12.462   520   546 E system_server: No package ID 7f found for resource ID 0x7f150560.
+--------- beginning of system
+12-21 10:55:13.741   520  3442 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
