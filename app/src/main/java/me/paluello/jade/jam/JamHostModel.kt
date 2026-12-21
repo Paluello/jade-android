@@ -352,7 +352,7 @@ class JamHostModel(private val app: AppModel, private val scope: CoroutineScope)
         try {
             val total = handle.length()
             channel.write(JamStreamResponse(ok = true, totalLength = total, contentType = contentType))
-            val start = request.offset.coerceIn(0, total)
+            val start = request.offset.coerceIn(0L, total)
             val end = request.length?.let { minOf(start + it, total) } ?: total
             withContext(Dispatchers.IO) { handle.seek(start) }
             var position = start
@@ -375,7 +375,7 @@ class JamHostModel(private val app: AppModel, private val scope: CoroutineScope)
 
     private suspend fun sendRemote(url: String, request: JamStreamRequest, contentType: String, channel: JamChannel) {
         val piece = 512L * 1024
-        var position = maxOf(request.offset, 0)
+        var position = maxOf(request.offset, 0L)
         var total: Long? = null
         var end: Long? = request.length?.let { position + it }
         var sentHeader = false
@@ -407,7 +407,7 @@ class JamHostModel(private val app: AppModel, private val scope: CoroutineScope)
             // A server that ignores ranges answers 200 with the whole file: send only what was asked.
             var body = data
             if (code == 200 && position > 0) body = if (data.size > position) data.copyOfRange(position.toInt(), data.size) else ByteArray(0)
-            end?.let { e -> val keep = maxOf(0, e - position); if (body.size > keep) body = body.copyOf(keep.toInt()) }
+            end?.let { e -> val keep = maxOf(0L, e - position); if (body.size > keep) body = body.copyOf(keep.toInt()) }
             if (body.isEmpty() || runCatching { channel.writeRaw(body) }.isFailure) return
             position += body.size
             if (code == 200) return

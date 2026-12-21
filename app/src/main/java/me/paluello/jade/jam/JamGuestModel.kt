@@ -155,7 +155,7 @@ class JamGuestModel(context: Context, private val scope: CoroutineScope, private
         while (true) {
             runCatching { channel.write(JamMessage.Ping(JamNetwork.nowMs())) }
             count += 1
-            delay(if (count < 6) 300 else 15_000)
+            delay(if (count < 6) 300L else 15_000L)
         }
     }
 
