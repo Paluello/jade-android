@@ -1,8 +1,10 @@
 package me.paluello.jade.ui
 
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 
 /** Giallo Jade (#FFC93C). The app is dark-first: yellow on black, black text on yellow buttons. */
@@ -43,5 +45,8 @@ private val scheme = darkColorScheme(
 
 @Composable
 fun JadeTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = scheme, content = content)
+    MaterialTheme(colorScheme = scheme) {
+        // Compose writes in black where no Surface sets a colour (the first run, full-screen overlays).
+        CompositionLocalProvider(LocalContentColor provides Color.White, content = content)
+    }
 }
