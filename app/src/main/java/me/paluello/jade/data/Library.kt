@@ -158,9 +158,17 @@ class Library(val db: JadeDatabase) {
 
     // region Plays
 
-    /** A song starts: the row exists at once, so Home's "recently played" updates right away. */
+    /** A song starts: the row exists at once (so a closed app loses little), but Home's "recently played"
+     *  ignores it until the song counts as listened (see [PlayRules]): a skip or a few seconds never show there. */
     suspend fun startPlay(trackId: String, durationSeconds: Double?, at: Instant = Instant.now()): Long =
         dao.insertPlay(Play(trackId = trackId, playedAt = at, durationSeconds = durationSeconds))
+
+    /** Saves how long the song has been listened to so far. Once it passes the listened threshold the play
+     *  counts at once, so its album joins "recently played" mid-song. */
+    suspend fun updatePlay(id: Long, secondsPlayed: Double) = transaction {
+        val row = dao.openPlay(id) ?: return@transaction
+        dao.updatePlay(id, secondsPlayed, row.counted || PlayRules.isCounted(secondsPlayed, row.durationSeconds))
+    }
 
     /** The song stopped: decides whether it counts and whether it was a skip. */
     suspend fun finishPlay(id: Long, secondsPlayed: Double, endedByUser: Boolean, at: Instant = Instant.now()) = transaction {

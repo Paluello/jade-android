@@ -45,7 +45,7 @@ interface LibraryDao {
         """SELECT album.* FROM album
         JOIN (SELECT track.albumId AS albumId, MAX(play.playedAt) AS lastPlayed
               FROM play JOIN track ON track.id = play.trackId
-              WHERE track.albumId IS NOT NULL GROUP BY track.albumId) recent ON recent.albumId = album.id
+              WHERE play.counted AND track.albumId IS NOT NULL GROUP BY track.albumId) recent ON recent.albumId = album.id
         ORDER BY recent.lastPlayed DESC LIMIT :limit"""
     )
     fun observeRecentlyPlayedAlbums(limit: Int): Flow<List<Album>>
@@ -227,8 +227,8 @@ interface LibraryDao {
     @Insert
     suspend fun insertPlay(play: Play): Long
 
-    @Query("UPDATE play SET secondsPlayed = :seconds WHERE id = :id AND endedAt IS NULL")
-    suspend fun updatePlay(id: Long, seconds: Double)
+    @Query("UPDATE play SET secondsPlayed = :seconds, counted = :counted WHERE id = :id AND endedAt IS NULL")
+    suspend fun updatePlay(id: Long, seconds: Double, counted: Boolean)
 
     @Query("SELECT * FROM play WHERE id = :id AND endedAt IS NULL")
     suspend fun openPlay(id: Long): Play?

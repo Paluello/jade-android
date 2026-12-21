@@ -27,7 +27,13 @@ jobs:
           VERSION: ${{ inputs.version }}
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk "Jade-$VERSION.apk"
+          # Every release lists what's new and what was fixed: docs/release-notes/v<version>.md.
+          NOTES="docs/release-notes/v$VERSION.md"
+          if [ ! -f "$NOTES" ]; then
+            echo "Missing $NOTES: write the release notes first." >&2
+            exit 1
+          fi
           gh release create "v$VERSION" "Jade-$VERSION.apk" \
             --target "$GITHUB_SHA" \
             --title "Jade per Android $VERSION" \
-            --notes "Prima versione di prova di Jade per Android, copia dell'app iPhone. Per installarla: scarica Jade-$VERSION.apk dal telefono, aprilo e consenti l'installazione da questa fonte."
+            --notes-file "$NOTES"

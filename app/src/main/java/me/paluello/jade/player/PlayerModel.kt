@@ -464,7 +464,7 @@ class PlayerModel(private val context: Context, private val settings: Settings) 
         val row = playRow ?: return
         listenedSaved = listened
         val seconds = listened
-        scope.launch { row.await()?.let { runCatching { library.dao.updatePlay(it, seconds) } } }
+        scope.launch { row.await()?.let { runCatching { library.updatePlay(it, seconds) } } }
     }
 
     // endregion
