@@ -78,6 +78,14 @@ class JadeServerModel(
         }
     }
 
+    /** Jade-Server next to Jellyfin: connects on its own at launch (no "Collega" to tap). */
+    suspend fun connectIfFound() {
+        if (isDemo || isConnected) return
+        discover()
+        val found = discovery as? Discovery.Found ?: return
+        try { connectTo(found.url) } catch (e: CancellationException) { throw e } catch (_: Exception) {}
+    }
+
     /** Connects to an address the person typed. */
     suspend fun connect(address: String) {
         val urls = JadeServerClient.candidates(address)
@@ -141,13 +149,13 @@ class JadeServerModel(
             call(c)
         } catch (e: JadeServerError.Unauthorized) {
             val l = link ?: throw JadeServerError.Unauthorized
+            // Only a real refusal forgets the link. Any other error (away from home, server restarting)
+            // is thrown as it is and the link stays.
             try {
                 connectTo(l.baseUrl)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
+            } catch (e: JadeServerError.Unauthorized) {
                 disconnect()
-                throw JadeServerError.Unauthorized
+                throw e
             }
             call(client ?: throw JadeServerError.Unauthorized)
         }

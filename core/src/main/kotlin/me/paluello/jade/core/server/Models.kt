@@ -149,6 +149,11 @@ data class RequestCandidate(
     val score: Double = 0.0,
     val autoOk: Boolean = false,
     val status: String = "",
+    /** Why the server dropped this copy (Jade-Server 1.3+): peer_offline, peer_rejected, peer_queue_too_long, ... */
+    val problem: String? = null,
+    val problemDetail: String? = null,
+    val freeSlot: Boolean? = null,
+    val queueLength: Int? = null,
 ) {
     /** Where the copy comes from, in one short line. */
     val origin: String
@@ -191,6 +196,11 @@ data class AlbumRequest(
     val source: RequestCandidate? = null,
     val candidates: List<RequestCandidate>? = null,
     val tracks: List<CatalogTrack>? = null,
+    /** Jade-Server 1.3+: what it waits for, every copy found (with why it was dropped), and its story. */
+    val wait: RequestWait? = null,
+    val attempts: Int? = null,
+    val copies: List<RequestCandidate>? = null,
+    val events: List<RequestEvent>? = null,
 ) {
     @Serializable
     data class Owner(val id: String, val name: String? = null)
@@ -217,6 +227,58 @@ data class AlbumRequest(
             try { Instant.parse(string) } catch (e: Exception) { null }
         }
     }
+}
+
+/** What a request waits for (Jade-Server 1.3+): another user's queue, or a service that is down. */
+@Serializable
+data class RequestWait(
+    val kind: String,
+    val username: String? = null,
+    val place: Int? = null,
+    val service: String? = null,
+    val since: String? = null,
+    val giveUpAt: String? = null,
+) {
+    val isRemoteQueue: Boolean get() = kind == "remote_queue"
+    val isService: Boolean get() = kind == "service"
+    val giveUpDate: Instant? get() = giveUpAt?.let(AlbumRequest::parseDate)
+}
+
+/** One line of a request's story. `data` holds plain values (names, numbers, codes) as text. */
+@Serializable(with = RequestEventSerializer::class)
+data class RequestEvent(val at: String? = null, val kind: String, val data: Map<String, String> = emptyMap()) {
+    val date: Instant? get() = at?.let(AlbumRequest::parseDate)
+}
+
+internal object RequestEventSerializer : kotlinx.serialization.KSerializer<RequestEvent> {
+    override val descriptor = kotlinx.serialization.descriptors.buildClassSerialDescriptor("RequestEvent")
+    override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): RequestEvent {
+        val obj = (decoder as kotlinx.serialization.json.JsonDecoder).decodeJsonElement() as kotlinx.serialization.json.JsonObject
+        fun text(e: kotlinx.serialization.json.JsonElement?): String? =
+            (e as? kotlinx.serialization.json.JsonPrimitive)?.takeUnless { it is kotlinx.serialization.json.JsonNull }?.content
+        val data = (obj["data"] as? kotlinx.serialization.json.JsonObject)?.mapNotNull { (k, v) -> text(v)?.let { k to it } }?.toMap() ?: emptyMap()
+        return RequestEvent(text(obj["at"]), text(obj["kind"]) ?: "", data)
+    }
+    override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: RequestEvent) =
+        throw UnsupportedOperationException()
+}
+
+/** Whether Soulseek, Jellyfin and the disk work right now (`GET /status`, Jade-Server 1.3+). */
+@Serializable
+data class ServerStatus(val soulseek: Soulseek, val jellyfin: Jellyfin, val disk: Disk) {
+    @Serializable data class Soulseek(val enabled: Boolean = false, val reachable: Boolean = true, val loggedIn: Boolean = true)
+    @Serializable data class Jellyfin(val reachable: Boolean = true)
+    @Serializable data class Disk(val freeBytes: Long? = null)
+
+    /** One sentence for the bar on top of Requests, or null when everything works. */
+    val problem: String?
+        get() = when {
+            soulseek.enabled && !soulseek.reachable -> "slskd non risponde. Le richieste aspettano che torni."
+            soulseek.enabled && !soulseek.loggedIn -> "Soulseek non è collegato. Le richieste aspettano che torni."
+            !jellyfin.reachable -> "Jellyfin non risponde: gli album arrivati non si vedono ancora."
+            disk.freeBytes != null && disk.freeBytes < 2_000_000_000 -> "Sul server restano meno di 2 GB liberi."
+            else -> null
+        }
 }
 
 @Serializable internal data class RequestList(val requests: List<AlbumRequest> = emptyList())

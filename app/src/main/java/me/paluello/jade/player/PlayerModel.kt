@@ -154,7 +154,15 @@ class PlayerModel(private val context: Context, private val settings: Settings) 
         }
 
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-            isPlaying = playWhenReady && exo.playbackState != Player.STATE_ENDED && exo.playbackState != Player.STATE_IDLE
+            isPlaying = playWhenReady && exo.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE &&
+                exo.playbackState != Player.STATE_ENDED && exo.playbackState != Player.STATE_IDLE
+            updateTicker()
+        }
+
+        // Another app holds the audio (a call, a video): show ▶︎, and Media3 resumes on its own when it lets go.
+        override fun onPlaybackSuppressionReasonChanged(reason: Int) {
+            isPlaying = exo.playWhenReady && reason == Player.PLAYBACK_SUPPRESSION_REASON_NONE &&
+                exo.playbackState != Player.STATE_ENDED && exo.playbackState != Player.STATE_IDLE
             updateTicker()
         }
 

@@ -159,6 +159,8 @@ class JadeServerClient(
 
     suspend fun requests(): List<AlbumRequest> = get<RequestList>("requests").requests
     suspend fun request(id: Int): AlbumRequest = get("requests/$id")
+    /** Whether Soulseek, Jellyfin and the disk work. Older servers (before 1.3) answer 404. */
+    suspend fun status(): ServerStatus = get("status")
     suspend fun summary(): RequestSummary = get("requests/summary")
     suspend fun approve(id: Int): AlbumRequest = post("requests/$id/approve")
 

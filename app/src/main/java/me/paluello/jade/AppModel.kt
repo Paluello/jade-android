@@ -149,6 +149,7 @@ class AppModel(private val context: Context) {
                     runCatching { library.closeOpenPlays() }
                     syncInBackground()
                     reportPlays()
+                    jadeServer.connectIfFound()
                 } else {
                     phase = Phase.SignedOut
                 }
@@ -213,6 +214,7 @@ class AppModel(private val context: Context) {
         configurePlayer()
         downloads.start(library, newSession)
         syncInBackground()
+        scope.launch { jadeServer.connectIfFound() }
     }
 
     /** Signs out at once (the login screen shows right away), then cleans up. */
