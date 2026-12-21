@@ -13,6 +13,8 @@ import me.paluello.jade.core.server.JadeServerError
 import me.paluello.jade.core.server.JadeServerLink
 import me.paluello.jade.core.server.LibraryCheckup
 import me.paluello.jade.core.server.LibraryHealth
+import me.paluello.jade.core.server.LyricsChanges
+import me.paluello.jade.core.server.LyricsReport
 import me.paluello.jade.core.server.MovedCopy
 import me.paluello.jade.core.server.TrashItem
 import me.paluello.jade.core.server.PlayUpload
@@ -138,6 +140,11 @@ class JadeServerModel(
     suspend fun moveToTrash(folders: List<String>): List<MovedCopy> = perform { it.moveToTrash(folders) }
     suspend fun trash(): List<TrashItem> = perform { it.trash() }
     suspend fun restore(item: TrashItem) = perform { it.restore(item) }
+
+    // Lyrics (server 1.4 and later; older servers answer 404 and the app goes on as before)
+    suspend fun lyricsReport(trackId: String): LyricsReport = perform { it.lyricsReport(trackId) }
+    suspend fun lyricsChanges(since: String?): LyricsChanges = perform { it.lyricsChanges(since) }
+    suspend fun sendLyricsSignal(trackId: String) { perform { it.sendLyricsSignal(trackId) } }
 
     /** Sends finished plays to the server, signing in again if needed. */
     suspend fun sendPlays(plays: List<PlayUpload>) { perform { it.sendPlays(plays) } }

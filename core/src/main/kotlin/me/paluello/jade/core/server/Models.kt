@@ -480,3 +480,35 @@ data class TrashItem(val batch: String, val folder: String, val movedAt: String?
 
 @Serializable
 internal data class TrashList(val items: List<TrashItem> = emptyList())
+
+// region Lyrics
+
+/** What Jade-Server found out about a song's lyrics (`GET /lyrics/tracks/{id}`, server 1.4 and later). */
+@Serializable
+data class LyricsReport(
+    /** ok, added, improved, replaced, doubtful, missing, instrumental, unchecked */
+    val status: String = "",
+    /** Why the lyrics look wrong: too_long, other_length, other_title, other_artist, differs, instrumental, listeners. */
+    val reasons: List<String> = emptyList(),
+) {
+    /** Kept, but probably another song's (or another version's): the app shows a warning. */
+    val isDoubtful: Boolean get() = status == "doubtful"
+
+    /** One sentence on why, for the warning. */
+    val explanation: String
+        get() = when {
+            "instrumental" in reasons -> "Per l'archivio dei testi questo brano è strumentale."
+            "too_long" in reasons || "other_length" in reasons -> "Il testo sembra di un'altra versione: non torna con la durata del brano."
+            "other_title" in reasons || "other_artist" in reasons -> "Il file del testo dice un altro titolo o un altro artista."
+            "listeners" in reasons -> "Chi l'ha aperto l'ha chiuso subito, e non c'è una versione migliore."
+            else -> "Jade-Server non è sicuro che sia il testo giusto."
+        }
+}
+
+/** Songs whose lyrics the server added or replaced since the last time the app asked. */
+@Serializable
+data class LyricsChanges(val trackIds: List<String> = emptyList(), val until: String)
+
+@Serializable internal data class SignalRecorded(val recorded: Boolean = false)
+
+// endregion

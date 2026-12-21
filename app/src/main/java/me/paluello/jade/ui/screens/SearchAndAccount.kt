@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -186,9 +187,8 @@ fun AccountScreen() {
             }
 
             FormSection("Libreria", "La ricerca guarda anche dentro i testi delle canzoni, anche senza connessione.") {
-                FormButton("Aggiorna libreria", Icons.Filled.Refresh, enabled = !model.isSyncing, trailing = {
-                    if (model.isSyncing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                }) { model.syncInBackground(full = true) }
+                FormButton("Aggiorna libreria", Icons.Filled.Refresh, enabled = !model.isSyncing) { model.syncInBackground(full = true) }
+                if (model.isSyncing) SyncProgressRow()
                 if (model.lyricsCount > 0) LabeledRow("Testi sul dispositivo", "${model.lyricsCount}")
             }
 
@@ -233,5 +233,19 @@ fun AccountScreen() {
             confirmButton = { TextButton(onClick = { confirmsSignOut = false; model.signOut() }) { Text(if (done > 0) "Esci ed elimina i download" else "Esci", color = Danger) } },
             dismissButton = { TextButton(onClick = { confirmsSignOut = false }) { Text("Annulla") } },
         )
+    }
+}
+
+/** What the library sync is doing right now: the step, how far it is, and a bar. */
+@Composable
+fun SyncProgressRow() {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(model.syncHeadline, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+        Text(model.syncDetail, style = MaterialTheme.typography.bodySmall, color = Secondary)
+        val fraction = model.syncFraction
+        if (fraction != null) LinearProgressIndicator(progress = { fraction.toFloat() }, modifier = Modifier.fillMaxWidth(), color = Jade)
+        else LinearProgressIndicator(Modifier.fillMaxWidth(), color = Jade)
+        Text("Puoi uscire dall'app: continua in sottofondo e, se si ferma, riprende da dove era arrivata.",
+            style = MaterialTheme.typography.labelSmall, color = Secondary)
     }
 }

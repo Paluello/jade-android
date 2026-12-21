@@ -76,6 +76,9 @@ class AppModel(private val context: Context) {
         private set
     var syncProgress by mutableStateOf<SyncProgress?>(null)
         private set
+    /** Full walk or only what changed; null while Jade is still asking Jellyfin which one is needed. */
+    var syncKind by mutableStateOf<SyncKind?>(null)
+        private set
     var session by mutableStateOf<JellyfinSession?>(null)
         private set
     /** Songs with lyrics on the device (shown in Account). */
@@ -229,6 +232,7 @@ class AppModel(private val context: Context) {
         session = null
         serverUnreachable = false
         lyricsCache.clear()
+        settings.prefs.edit().remove(LYRICS_CHANGES_KEY).apply()
         phase = Phase.SignedOut
         scope.launch {
             downloads.reset()
@@ -485,9 +489,13 @@ class AppModel(private val context: Context) {
             scope.launch { syncProgress = progress }
         })
         isSyncing = true
+        syncKind = if (full) SyncKind.FULL else null
+        syncProgress = null
         syncJob = scope.launch {
             try {
-                sync.run(if (full) SyncKind.FULL else sync.checkedKind())
+                val kind = if (full) SyncKind.FULL else sync.checkedKind()
+                syncKind = kind
+                sync.run(kind)
                 serverUnreachable = false
                 // Playlists after the library, so their songs are already there.
                 runCatching { PlaylistSync(library, client, s.userId).run() }
@@ -503,10 +511,69 @@ class AppModel(private val context: Context) {
             } finally {
                 isSyncing = false
                 syncProgress = null
+                syncKind = null
                 syncJob = null
             }
         }
     }
+
+    /**
+     * Jade-Server adds missing lyrics and replaces wrong ones in Jellyfin: the copies kept on the phone for
+     * those songs are forgotten, so the indexer fetches the new ones.
+     */
+    private suspend fun forgetLyricsChangedByServer(library: Library) {
+        if (!jadeServer.isConnected || isDemo) return
+        val changes = try { jadeServer.lyricsChanges(settings.prefs.getString(LYRICS_CHANGES_KEY, null)) }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { return }
+        try {
+            changes.trackIds.chunked(500).forEach { chunk ->
+                library.transaction { library.dao.deleteLyrics(chunk); library.dao.clearHasLyrics(chunk) }
+            }
+            changes.trackIds.forEach { lyricsCache.remove(it) }
+            settings.prefs.edit().putString(LYRICS_CHANGES_KEY, changes.until).apply()
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) {
+            // Asked again at the next sync.
+        }
+    }
+
+    /** What the sync is doing, in words: shown in Impostazioni › Libreria. */
+    val syncHeadline: String
+        get() = when (syncKind) {
+            SyncKind.FULL -> "Rileggo tutta la libreria"
+            SyncKind.DELTA -> "Cerco le novità su Jellyfin"
+            null -> "Mi collego a Jellyfin"
+        }
+
+    private fun stepName(kind: me.paluello.jade.core.jellyfin.ItemKind) = when (kind) {
+        me.paluello.jade.core.jellyfin.ItemKind.ARTIST -> "Artisti"
+        me.paluello.jade.core.jellyfin.ItemKind.ALBUM -> "Album"
+        me.paluello.jade.core.jellyfin.ItemKind.TRACK -> "Brani"
+    }
+
+    val syncDetail: String
+        get() {
+            val progress = syncProgress ?: return if (syncKind == null) "Controllo cosa è cambiato" else "Inizio dagli artisti"
+            val what = stepName(progress.kind)
+            if (progress.total <= 0) return "$what: niente di nuovo"
+            val f = java.text.NumberFormat.getIntegerInstance(java.util.Locale.ITALY)
+            return "$what: ${f.format(progress.done)} di ${f.format(progress.total)}"
+        }
+
+    /** Fits the title bar of Home and Library: the step and how far the whole sync is. */
+    val syncShortLabel: String
+        get() {
+            val progress = syncProgress ?: return if (syncKind == SyncKind.FULL) "Libreria" else "Novità"
+            return "${stepName(progress.kind)} ${Math.round((syncFraction ?: 0.0) * 100)}%"
+        }
+
+    /** 0...1 across the three steps (artists, albums, songs), null before the first page. */
+    val syncFraction: Double?
+        get() {
+            val progress = syncProgress ?: return null
+            val step = me.paluello.jade.core.jellyfin.ItemKind.entries.indexOf(progress.kind).coerceAtLeast(0).toDouble()
+            val inStep = if (progress.total > 0) progress.done.toDouble() / progress.total else 1.0
+            return minOf(1.0, (step + inStep) / me.paluello.jade.core.jellyfin.ItemKind.entries.size)
+        }
 
     /** Copies the lyrics of the library onto the device, so the search looks inside them. */
     private fun indexLyricsInBackground(library: Library, client: JellyfinClient) {
@@ -514,6 +581,7 @@ class AppModel(private val context: Context) {
         lyricsJob = scope.launch {
             try {
                 lyricsCount = library.dao.lyricsCount()
+                forgetLyricsChangedByServer(library)
                 runCatching { LyricsIndexer(library, { client.lyrics(it) }).run() }
                 if (this@AppModel.library === library) lyricsCount = library.dao.lyricsCount()
             } finally {
@@ -526,6 +594,7 @@ class AppModel(private val context: Context) {
 
     companion object {
         private const val SESSION_KEY = "jellyfin.session"
+        private const val LYRICS_CHANGES_KEY = "jadeserver.lyricsChangesUntil"
         private val json = Json { ignoreUnknownKeys = true }
     }
 }

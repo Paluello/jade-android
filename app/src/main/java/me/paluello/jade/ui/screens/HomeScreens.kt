@@ -73,11 +73,8 @@ fun SyncStatus() {
     } else if (model.isSyncing) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 8.dp)) {
             CircularProgressIndicator(Modifier.padding(2.dp).width(16.dp), strokeWidth = 2.dp)
-            val progress = model.syncProgress
-            if (progress != null && progress.total > 0) {
-                Spacer(Modifier.width(6.dp))
-                Text("${progress.done}/${progress.total}", fontSize = 12.sp, color = Secondary)
-            }
+            Spacer(Modifier.width(6.dp))
+            Text(model.syncShortLabel, fontSize = 12.sp, color = Secondary)
         }
     }
 }

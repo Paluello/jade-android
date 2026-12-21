@@ -58,6 +58,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -411,11 +412,30 @@ private fun LyricsContent() {
     val player = model.player
     var lyrics by remember { mutableStateOf<Lyrics?>(null) }
     var loading by remember { mutableStateOf(true) }
+    // Jade-Server's opinion on these lyrics: a warning shows when they are probably another song's.
+    var report by remember { mutableStateOf<me.paluello.jade.core.server.LyricsReport?>(null) }
     val currentId = player.current?.id
     LaunchedEffect(currentId) {
         loading = true
+        report = null
         lyrics = model.lyrics(player.current)
         loading = false
+        if (lyrics != null && currentId != null && model.jadeServer.isConnected && !model.isOffline) {
+            report = runCatching { model.jadeServer.lyricsReport(currentId) }.getOrNull()
+        }
+    }
+    // Lyrics opened and closed within a few seconds: Jade-Server is told, without asking the person. On its own
+    // it means nothing; from two people, or on three days, the server checks the song again.
+    val shownId = if (lyrics != null) currentId else null
+    androidx.compose.runtime.DisposableEffect(shownId) {
+        val shownAt = System.currentTimeMillis()
+        onDispose {
+            if (shownId != null && System.currentTimeMillis() - shownAt < QUICK_CLOSE_MS &&
+                model.jadeServer.isConnected && !model.isOffline && !model.isDemo) {
+                val server = model.jadeServer
+                model.scope.launch { runCatching { server.sendLyricsSignal(shownId) } }
+            }
+        }
     }
     val l = lyrics
     when {
@@ -427,6 +447,8 @@ private fun LyricsContent() {
             LaunchedEffect(active) {
                 if (active != null) state.animateScrollToItem(active, scrollOffset = -(state.layoutInfo.viewportSize.height * 0.3f).toInt())
             }
+            Column(Modifier.fillMaxSize()) {
+            report?.takeIf { it.isDoubtful }?.let { DoubtfulLyricsNote(it.explanation) }
             LazyColumn(state = state, modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(22.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 40.dp)) {
                 itemsIndexed(l.lines) { index, line ->
                     val alpha = when {
@@ -445,6 +467,26 @@ private fun LyricsContent() {
                     )
                 }
             }
+            }
+        }
+    }
+}
+
+/** Lyrics closed sooner than this count as a hint that they may be wrong (the server needs several). */
+private const val QUICK_CLOSE_MS = 4_000L
+
+/** A small warning above lyrics that Jade-Server thinks belong to another song or version. */
+@Composable
+private fun DoubtfulLyricsNote(text: String) {
+    Row(
+        Modifier.fillMaxWidth().padding(top = 12.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+            .background(Color.White.copy(alpha = 0.1f)).padding(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(Icons.Filled.Warning, null, tint = Jade)
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("Forse non è il testo giusto", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            Text(text, color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
         }
     }
 }
