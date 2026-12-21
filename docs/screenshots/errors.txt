@@ -1,8 +1,7 @@
 --------- beginning of main
-12-21 20:54:15.911  1659  2228 E HwDetectorWithState: a: 3
-12-21 20:54:16.074   401   401 E BpTransactionCompletedListener: Failed to transact (-32)
+12-21 21:04:11.012   399   399 E BpTransactionCompletedListener: Failed to transact (-32)
 --------- beginning of system
-12-21 20:54:19.770   521  3336 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
-12-21 20:54:23.728  1659  2322 E HwDetectorWithState: a: 3
-12-21 20:54:23.971   401   401 E BpTransactionCompletedListener: Failed to transact (-32)
-12-21 20:54:27.605   521  3336 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+12-21 21:04:14.376   517  3370 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+12-21 21:04:18.669   517   540 E IPCThreadState: Binder transaction failure: 833289/29189/-22
+12-21 21:04:18.967   399   399 E BpTransactionCompletedListener: Failed to transact (-32)
+12-21 21:04:22.901   517  3370 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
