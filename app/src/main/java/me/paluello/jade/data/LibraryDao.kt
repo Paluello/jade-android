@@ -48,7 +48,7 @@ interface LibraryDao {
         """SELECT album.* FROM album
         JOIN (SELECT track.albumId AS albumId, MAX(play.playedAt) AS lastPlayed
               FROM play JOIN track ON track.id = play.trackId
-              WHERE track.albumId IS NOT NULL GROUP BY track.albumId) recent ON recent.albumId = album.id
+              WHERE play.counted AND track.albumId IS NOT NULL GROUP BY track.albumId) recent ON recent.albumId = album.id
         ORDER BY recent.lastPlayed DESC LIMIT :limit"""
     )
     fun observeRecentlyPlayedAlbums(limit: Int): Flow<List<Album>>
@@ -230,8 +230,8 @@ interface LibraryDao {
     @Insert
     suspend fun insertPlay(play: Play): Long
 
-    @Query("UPDATE play SET secondsPlayed = :seconds WHERE id = :id AND endedAt IS NULL")
-    suspend fun updatePlay(id: Long, seconds: Double)
+    @Query("UPDATE play SET secondsPlayed = :seconds, counted = :counted WHERE id = :id AND endedAt IS NULL")
+    suspend fun updatePlay(id: Long, seconds: Double, counted: Boolean)
 
     @Query("SELECT * FROM play WHERE id = :id AND endedAt IS NULL")
     suspend fun openPlay(id: Long): Play?
@@ -242,7 +242,7 @@ interface LibraryDao {
     @Query("SELECT * FROM play WHERE endedAt IS NULL")
     suspend fun openPlays(): List<Play>
 
-    @Query("SELECT id, trackId, playedAt, secondsPlayed, durationSeconds, skipped FROM play WHERE endedAt IS NOT NULL AND counted AND NOT sentToJellyfin ORDER BY playedAt LIMIT :limit")
+    @Query("SELECT id, trackId, playedAt, secondsPlayed, durationSeconds, skipped, context FROM play WHERE endedAt IS NOT NULL AND counted AND NOT sentToJellyfin ORDER BY playedAt LIMIT :limit")
     suspend fun playsForJellyfin(limit: Int): List<PendingPlay>
 
     @Query("UPDATE play SET sentToJellyfin = 1 WHERE id = :id")
@@ -251,8 +251,17 @@ interface LibraryDao {
     @Query("UPDATE track SET playCount = playCount + 1 WHERE id = :trackId")
     suspend fun bumpPlayCount(trackId: String)
 
-    @Query("SELECT id, trackId, playedAt, secondsPlayed, durationSeconds, skipped FROM play WHERE endedAt IS NOT NULL AND NOT sentToServer ORDER BY playedAt LIMIT :limit")
+    @Query("SELECT id, trackId, playedAt, secondsPlayed, durationSeconds, skipped, context FROM play WHERE endedAt IS NOT NULL AND NOT sentToServer ORDER BY playedAt LIMIT :limit")
     suspend fun playsForServer(limit: Int): List<PendingPlay>
+
+    @Query("SELECT trackId, playedAt FROM play WHERE counted")
+    suspend fun listenedPlays(): List<PlayMoment>
+
+    @Query("SELECT * FROM track WHERE playCount > 0 ORDER BY playCount DESC LIMIT :limit")
+    suspend fun mostPlayedTracks(limit: Int): List<Track>
+
+    @Query("SELECT * FROM track WHERE isFavorite = 1")
+    suspend fun likedTracks(): List<Track>
 
     @Query("UPDATE play SET sentToServer = 1 WHERE id IN (:ids)")
     suspend fun markPlaysSentToServer(ids: List<Long>)

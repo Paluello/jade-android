@@ -328,8 +328,9 @@ class AppModel(private val context: Context) {
     fun isPlayable(track: Track): Boolean = !isOffline || downloads.states[track.id] == me.paluello.jade.data.Download.DONE
 
     /** Offline, only songs on the device can play: the others are skipped. */
-    fun play(tracks: List<Track>, startAt: Int = 0, shuffled: Boolean = false) {
+    fun play(tracks: List<Track>, startAt: Int = 0, shuffled: Boolean = false, context: String? = null) {
         if (!configurePlayer()) return
+        player.playContext = context
         var list = tracks
         var start = startAt
         if (isOffline) {
@@ -505,7 +506,7 @@ class AppModel(private val context: Context) {
             val batch = runCatching { library.dao.playsForServer(500) }.getOrNull() ?: break
             if (batch.isEmpty()) break
             try {
-                jadeServer.sendPlays(batch.map { PlayUpload(it.trackId, it.playedAt, it.secondsPlayed, it.durationSeconds, it.skipped) })
+                jadeServer.sendPlays(batch.map { PlayUpload(it.trackId, it.playedAt, it.secondsPlayed, it.durationSeconds, it.skipped, context = it.context) })
                 library.dao.markPlaysSentToServer(batch.map { it.id })
             } catch (e: Exception) {
                 break

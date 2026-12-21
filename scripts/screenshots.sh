@@ -26,5 +26,6 @@ shot cerca-online --es demoRoute online
 shot richieste --es demoRoute requests
 shot richiesta --es demoRoute request
 shot controllo --es demoRoute checkup
+shot mix --es demoRoute mix
 adb logcat -d -t 400 '*:E' > "$OUT/errors.txt" || true
 ls -la "$OUT"

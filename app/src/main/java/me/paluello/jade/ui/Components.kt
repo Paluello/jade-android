@@ -29,6 +29,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PersonOff
+import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
@@ -392,12 +394,12 @@ fun ShortcutTile(title: String, icon: ImageVector, modifier: Modifier = Modifier
 
 /** "Riproduci" and "Casuale", side by side. */
 @Composable
-fun PlayButtons(tracks: List<Track>, modifier: Modifier = Modifier) {
+fun PlayButtons(tracks: List<Track>, modifier: Modifier = Modifier, context: String? = null) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        FilledTonalButton(onClick = { model.play(tracks) }, modifier = Modifier.weight(1f).height(48.dp), enabled = tracks.isNotEmpty()) {
+        FilledTonalButton(onClick = { model.play(tracks, context = context) }, modifier = Modifier.weight(1f).height(48.dp), enabled = tracks.isNotEmpty()) {
             Icon(Icons.Filled.PlayArrow, null, tint = Jade); Spacer(Modifier.width(6.dp)); Text("Riproduci", color = Jade, fontWeight = FontWeight.SemiBold)
         }
-        FilledTonalButton(onClick = { model.play(tracks, shuffled = true) }, modifier = Modifier.weight(1f).height(48.dp), enabled = tracks.isNotEmpty()) {
+        FilledTonalButton(onClick = { model.play(tracks, shuffled = true, context = context) }, modifier = Modifier.weight(1f).height(48.dp), enabled = tracks.isNotEmpty()) {
             Icon(Icons.Filled.Shuffle, null, tint = Jade); Spacer(Modifier.width(6.dp)); Text("Casuale", color = Jade, fontWeight = FontWeight.SemiBold)
         }
     }
@@ -420,6 +422,10 @@ fun TrackRow(
     showsMore: Boolean = false,
     tag: String? = null,
     onTap: (() -> Unit)? = null,
+    /** A third line in yellow: why the song is in a mix. */
+    note: String? = null,
+    /** "Non mi interessa" in the long-press menu: true hides the whole artist. */
+    onHide: ((Boolean) -> Unit)? = null,
 ) {
     var menu by remember { mutableStateOf(false) }
     val playable = model.isPlayable(track)
@@ -441,21 +447,28 @@ fun TrackRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                TrackRowContent(track, showsCover, leading, subtitle, tag, Modifier.weight(1f), playable)
+                TrackRowContent(track, showsCover, leading, subtitle, tag, Modifier.weight(1f), playable, note)
                 if (showsMore) {
                     IconButton(onClick = { menu = true }, modifier = Modifier.size(32.dp)) {
                         Icon(Icons.Filled.MoreHoriz, "Altre azioni")
                     }
                 }
             }
-            TrackActionsMenu(track, expanded = menu, onDismiss = { menu = false })
+            TrackActionsMenu(track, expanded = menu, onDismiss = { menu = false }) {
+                if (onHide != null) {
+                    HorizontalDivider()
+                    MenuItem("Non mi interessa questo brano", Icons.Filled.ThumbDown) { menu = false; onHide(false) }
+                    val artist = track.albumArtistName ?: track.artistNames
+                    if (artist != null) MenuItem("Non suggerirmi più $artist", Icons.Filled.PersonOff) { menu = false; onHide(true) }
+                }
+            }
         }
     }
     if (swipes) TrackSwipes(track, modifier, row) else Box(modifier) { row() }
 }
 
 @Composable
-private fun TrackRowContent(track: Track, showsCover: Boolean, leading: String?, subtitle: String?, tag: String?, modifier: Modifier, playable: Boolean) {
+private fun TrackRowContent(track: Track, showsCover: Boolean, leading: String?, subtitle: String?, tag: String?, modifier: Modifier, playable: Boolean, note: String? = null) {
     val state = model.downloads.states[track.id]
     val isCurrent = model.player.current?.id == track.id
     Row(modifier.then(if (playable) Modifier else Modifier.background(Color.Transparent)), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -482,6 +495,7 @@ private fun TrackRowContent(track: Track, showsCover: Boolean, leading: String?,
             }
             val line = subtitle ?: track.artistLine
             if (line != null) Text(line, style = MaterialTheme.typography.bodySmall, color = Secondary.copy(alpha = alpha), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (note != null) Text(note, fontSize = 12.sp, color = Jade.copy(alpha = alpha), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (track.isFavorite) Icon(Icons.Filled.Favorite, "Piaciuto", tint = Jade, modifier = Modifier.size(14.dp))
         when (state) {

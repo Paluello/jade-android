@@ -60,9 +60,9 @@ import me.paluello.jade.ui.TileFill
 import me.paluello.jade.ui.libraryFlow
 import me.paluello.jade.ui.model
 import me.paluello.jade.ui.server.LearningCard
-import me.paluello.jade.ui.server.SuggestedSong
-import me.paluello.jade.ui.server.SuggestionShelf
-import me.paluello.jade.ui.server.songs
+import me.paluello.jade.ui.server.HomeMix
+import me.paluello.jade.ui.server.MixesSection
+import me.paluello.jade.ui.server.loadHomeMixes
 import java.time.LocalTime
 
 /** Offline and sync status, shown in the title bar of Home and Library. */
@@ -92,7 +92,7 @@ fun DownloadsToolbarButton() {
     }
 }
 
-/** Home: shortcuts, suggestions, recently played, recently added. */
+/** Home: shortcuts, today's mix and the other mixes, recently played, recently added. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen() {
@@ -101,35 +101,19 @@ fun HomeScreen() {
     val downloaded by libraryFlow(initial = emptyList<Album>()) { it.dao.observeDownloadedAlbums() }
     val recentlyPlayed by libraryFlow(initial = emptyList<Album>()) { it.dao.observeRecentlyPlayedAlbums(12) }
     val recentlyAdded by libraryFlow(initial = emptyList<Album>()) { it.dao.observeRecentlyAddedAlbums(16) }
-    var forYou by remember { mutableStateOf(emptyList<SuggestedSong>()) }
-    var rediscover by remember { mutableStateOf(emptyList<SuggestedSong>()) }
+    var mixes by remember { mutableStateOf(emptyList<HomeMix>()) }
     var learning by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
     val server = model.jadeServer
 
-    suspend fun loadSuggestions() {
-        if (!server.isConnected || model.isOffline) return
-        runCatching { server.forYou() }.getOrNull()?.let { forYou = model.songs(it); learning = it.isLearning }
-        runCatching { server.rediscover() }.getOrNull()?.let { rediscover = model.songs(it) }
+    suspend fun loadMixes() {
+        val (loaded, isLearning) = model.loadHomeMixes()
+        mixes = loaded
+        learning = isLearning
     }
 
-    fun hide(song: SuggestedSong, wholeArtist: Boolean) {
-        val track = song.track
-        val artist = track.albumArtistName ?: track.artistNames ?: ""
-        if (wholeArtist) {
-            val same = { s: SuggestedSong -> (s.track.albumArtistName ?: s.track.artistNames ?: "") == artist }
-            forYou = forYou.filterNot(same); rediscover = rediscover.filterNot(same)
-        } else {
-            forYou = forYou.filterNot { it.track.id == track.id }; rediscover = rediscover.filterNot { it.track.id == track.id }
-        }
-        scope.launch {
-            runCatching {
-                if (wholeArtist) server.hide("artist", artist, artist) else server.hide("track", track.id, "${track.name} · $artist")
-            }
-        }
-    }
-
-    LaunchedEffect(server.isConnected && !model.isOffline) { loadSuggestions() }
+    // Again once the library has songs: the mixes are matched to it.
+    LaunchedEffect(server.isConnected, model.isOffline, recentlyAdded.isEmpty()) { loadMixes() }
 
     val greeting = when (LocalTime.now().hour) {
         in 5..12 -> "Buongiorno"
@@ -141,7 +125,7 @@ fun HomeScreen() {
         PullToRefreshBox(
             isRefreshing = refreshing,
             onRefresh = {
-                scope.launch { refreshing = true; model.syncInBackground(); loadSuggestions(); refreshing = false }
+                scope.launch { refreshing = true; model.syncInBackground(); loadMixes(); refreshing = false }
             },
             modifier = Modifier.padding(padding).fillMaxSize(),
         ) {
@@ -180,15 +164,10 @@ fun HomeScreen() {
                             }
                         }
                     }
-                    if (server.isConnected) {
-                        if (learning && forYou.isEmpty()) LearningCard()
-                        SuggestionShelf("Per te", "Un mix nuovo ogni giorno", forYou, ::hide)
-                    }
+                    if (learning && mixes.isEmpty()) LearningCard()
+                    MixesSection(mixes, reload = { loadMixes() })
                     AlbumShelf("Ascoltati di recente", recentlyPlayed, 160.dp)
                     AlbumShelf("Aggiunti di recente", recentlyAdded, 130.dp)
-                    if (server.isConnected) {
-                        SuggestionShelf("Riscopri", "Brani che ami e non senti da un po'", rediscover, ::hide)
-                    }
                 }
                 if (!model.isOffline && recentlyPlayed.isEmpty() && recentlyAdded.isEmpty()) {
                     EmptyState("La libreria si sta caricando", Icons.Outlined.HomeWork,

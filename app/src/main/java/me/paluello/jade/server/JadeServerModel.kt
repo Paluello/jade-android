@@ -9,6 +9,10 @@ import me.paluello.jade.core.jellyfin.JellyfinSession
 import me.paluello.jade.core.server.BridgeInfo
 import me.paluello.jade.core.server.DemoServerTransport
 import me.paluello.jade.core.server.HiddenSuggestion
+import me.paluello.jade.core.server.MixDetail
+import me.paluello.jade.core.server.MixOptions
+import me.paluello.jade.core.server.MixSeed
+import me.paluello.jade.core.server.MixSummary
 import me.paluello.jade.core.server.JadeServerClient
 import me.paluello.jade.core.server.JadeServerError
 import me.paluello.jade.core.server.JadeServerLink
@@ -160,6 +164,12 @@ class JadeServerModel(
     suspend fun rediscover(limit: Int = 20): SuggestionList = perform { it.rediscover(limit) }
     suspend fun radio(trackId: String? = null, albumId: String? = null, artist: String? = null): SuggestionList =
         perform { it.radio(trackId, albumId, artist) }
+    suspend fun mixes(): List<MixSummary> = perform { it.mixes() }
+    suspend fun mix(id: String): MixDetail = perform { it.mix(id) }
+    suspend fun refreshMix(id: String): MixDetail = perform { it.refreshMix(id) }
+    suspend fun mixOptions(): MixOptions = perform { it.mixOptions() }
+    suspend fun createMix(mood: String?, seed: MixSeed?, minutes: Int): MixDetail = perform { it.createMix(mood, seed, minutes) }
+    suspend fun deleteMix(id: String) = perform { it.deleteMix(id) }
     suspend fun hide(kind: String, key: String, label: String) = perform { it.hide(kind, key, label) }
     suspend fun unhide(item: HiddenSuggestion) = perform { it.unhide(item.kind, item.key) }
     suspend fun hidden(): List<HiddenSuggestion> = perform { it.hidden() }

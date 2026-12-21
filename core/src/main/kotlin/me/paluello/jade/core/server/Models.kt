@@ -311,6 +311,8 @@ data class PlayUpload(
     val durationSeconds: Double?,
     val skipped: Boolean,
     val source: String = "jade-android",
+    /** Where it was played from: "mix:<id>", nothing for the library. Older servers ignore it. */
+    val context: String? = null,
 )
 
 @Serializable internal data class PlaysAccepted(val accepted: Int = 0)
@@ -323,6 +325,12 @@ data class SuggestionReason(
     val tag: String? = null,
     val months: Int? = null,
     val relation: String? = null,
+    /** `similar_track`, `sounds_like`, `played_with`: the song it is close to. */
+    val track: String? = null,
+    /** `time_of_day`: morning, afternoon, evening or night. */
+    val daypart: String? = null,
+    /** `mood`: chill, energy, focus, melancholy or party. */
+    val mood: String? = null,
 ) {
     /** One line under the song. Null when there is nothing worth saying (the song a radio starts from). */
     val text: String?
@@ -344,8 +352,34 @@ data class SuggestionReason(
                 months >= 12 -> "Non lo ascolti da più di un anno"
                 else -> "Non lo ascolti da $months mesi"
             }
+            "similar_track" -> if (track != null && artist != null) "Simile a $track di $artist" else track?.let { "Simile a $it" }
+            "sounds_like" -> if (track != null && artist != null) "Suona come $track di $artist" else track?.let { "Suona come $it" }
+            "played_with" -> track?.let { "Lo ascolti spesso insieme a $it" }
+            "more_from" -> artist?.let { "Altro di $it" }
+            "time_of_day" -> when (daypart) {
+                "morning" -> "Lo ascolti spesso la mattina"
+                "afternoon" -> "Lo ascolti spesso il pomeriggio"
+                "evening" -> "Lo ascolti spesso la sera"
+                "night" -> "Lo ascolti spesso di notte"
+                else -> null
+            }
+            "mood" -> mood?.let(::moodName)?.let { "Per un momento $it" }
+            "on_repeat" -> "Lo stai ascoltando di continuo"
+            "top_genre" -> "Dal tuo genere più ascoltato"
             else -> null
         }
+
+    companion object {
+        /** Mood keys of Jade-Server's mixes, as the app says them. */
+        fun moodName(key: String): String? = when (key) {
+            "chill" -> "tranquillo"
+            "energy" -> "carico"
+            "focus" -> "per concentrarsi"
+            "melancholy" -> "malinconico"
+            "party" -> "da festa"
+            else -> null
+        }
+    }
 }
 
 @Serializable
@@ -512,3 +546,71 @@ data class LyricsChanges(val trackIds: List<String> = emptyList(), val until: St
 @Serializable internal data class SignalRecorded(val recorded: Boolean = false)
 
 // endregion
+/** A mix in Home: today's mix, your taste, the week, a genre's top songs, one you made. */
+@Serializable
+data class MixSummary(
+    val id: String,
+    /** today, taste, weekly, on-repeat, rediscover, genre-top, custom… Unknown kinds are shown like any other mix. */
+    val kind: String = "",
+    val title: String = "",
+    val subtitle: String? = null,
+    /** One line on why the mix exists. */
+    val description: String? = null,
+    /** A stable key (chill, energy, focus, melancholy, party…) the app turns into a colour. */
+    val mood: String? = null,
+    /** "ok", "learning" or "empty", as for the suggestions. */
+    val status: String? = null,
+    val trackCount: Int? = null,
+    /** Up to 4 Jellyfin song ids, for the covers on the card. */
+    val coverTrackIds: List<String>? = null,
+    val featured: Boolean? = null,
+    val updatedAt: String? = null,
+    val expiresAt: String? = null,
+) {
+    val isReady: Boolean get() = status == null || status == "ok"
+}
+
+@Serializable
+data class MixList(val generatedAt: String? = null, val mixes: List<MixSummary> = emptyList())
+
+/** `GET /mixes/{id}`: the mix with its songs, each with the reason it was picked (same object, plus `tracks`). */
+@Serializable
+data class MixDetail(
+    val id: String,
+    val kind: String = "",
+    val title: String = "",
+    val subtitle: String? = null,
+    val description: String? = null,
+    val mood: String? = null,
+    val status: String? = null,
+    val trackCount: Int? = null,
+    val coverTrackIds: List<String>? = null,
+    val featured: Boolean? = null,
+    val updatedAt: String? = null,
+    val expiresAt: String? = null,
+    val tracks: List<SuggestedTrack> = emptyList(),
+) {
+    val mix: MixSummary
+        get() = MixSummary(id, kind, title, subtitle, description, mood, status, trackCount, coverTrackIds, featured, updatedAt, expiresAt)
+}
+
+/** `GET /mixes/options`: what "Crea un mix" can ask for. */
+@Serializable
+data class MixOptions(
+    val moods: List<Mood> = emptyList(),
+    val genres: List<Genre> = emptyList(),
+    val minutes: List<Int> = emptyList(),
+) {
+    @Serializable data class Mood(val key: String, val name: String = "")
+    @Serializable data class Genre(val key: String, val name: String = "", val trackCount: Int? = null)
+}
+
+/** Where "Crea un mix" starts from: a genre (its key), an artist (by name) or your most played songs. */
+sealed interface MixSeed {
+    data class Genre(val key: String) : MixSeed
+    data class Artist(val name: String) : MixSeed
+    data object Top : MixSeed
+
+    val kind: String get() = when (this) { is Genre -> "genre"; is Artist -> "artist"; Top -> "top" }
+    val value: String get() = when (this) { is Genre -> key; is Artist -> name; Top -> "" }
+}

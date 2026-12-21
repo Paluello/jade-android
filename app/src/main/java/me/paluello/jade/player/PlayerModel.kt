@@ -456,6 +456,9 @@ class PlayerModel(private val context: Context, private val settings: Settings) 
         }
     }
 
+    /** Where the songs playing now come from ("mix:<id>"), saved with each play for Jade-Server. */
+    var playContext: String? = null
+
     private fun beginPlay(track: Track) {
         val library = library ?: return
         listened = 0.0
@@ -463,7 +466,8 @@ class PlayerModel(private val context: Context, private val settings: Settings) 
         lastTick = null
         val id = track.id
         val duration = track.durationSeconds
-        playRow = scope.async { runCatching { library.startPlay(id, duration) }.getOrNull() }
+        val context = playContext
+        playRow = scope.async { runCatching { library.startPlay(id, duration, context) }.getOrNull() }
     }
 
     private fun endPlay(endedByUser: Boolean) {
@@ -494,7 +498,7 @@ class PlayerModel(private val context: Context, private val settings: Settings) 
         val row = playRow ?: return
         listenedSaved = listened
         val seconds = listened
-        scope.launch { row.await()?.let { runCatching { library.dao.updatePlay(it, seconds) } } }
+        scope.launch { row.await()?.let { runCatching { library.updatePlay(it, seconds) } } }
     }
 
     // endregion
