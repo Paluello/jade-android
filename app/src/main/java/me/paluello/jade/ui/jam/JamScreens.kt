@@ -142,7 +142,7 @@ fun JamScreen() {
             ) {
                 OutlinedTextField(
                     value = name,
-                    onValueChange = { name = it; model.setJamName(it) },
+                    onValueChange = { name = it; model.saveJamName(it) },
                     placeholder = { Text(model.session?.userName ?: "Il tuo nome") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
@@ -313,7 +313,7 @@ fun JamJoinSheet(request: JamJoinRequest, onDismiss: () -> Unit) {
             SetupButton(if (canJoin) "Entra nella stanza" else if (invite == null) "Serve un invito valido" else "Scrivi il tuo nome", primary = canJoin) {
                 if (invite == null || !canJoin) return@SetupButton
                 val clean = name.trim()
-                model.setJamName(clean)
+                model.saveJamName(clean)
                 if (model.player.isPlaying) model.player.togglePlayPause()
                 onDismiss()
                 model.jamGuest.join(invite, clean)

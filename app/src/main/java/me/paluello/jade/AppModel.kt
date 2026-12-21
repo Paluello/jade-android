@@ -135,7 +135,7 @@ class AppModel(private val context: Context) {
     var jamName by mutableStateOf(settings.prefs.getString(JAM_NAME_KEY, null) ?: "")
         private set
 
-    fun setJamName(name: String) {
+    fun saveJamName(name: String) {
         jamName = name.trim()
         settings.prefs.edit().putString(JAM_NAME_KEY, jamName).apply()
     }
