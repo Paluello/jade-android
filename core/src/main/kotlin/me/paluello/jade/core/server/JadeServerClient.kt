@@ -14,6 +14,8 @@ import me.paluello.jade.core.http.buildUrl
 import me.paluello.jade.core.jellyfin.JellyfinError
 import me.paluello.jade.core.jellyfin.ServerAddress
 import java.net.URI
+import java.time.Instant
+import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
 sealed class JadeServerError(message: String) : Exception(message) {
@@ -182,10 +184,41 @@ class JadeServerClient(
                 put("durationSeconds", p.durationSeconds)
                 put("skipped", p.skipped)
                 put("source", p.source)
+                if (p.context != null) put("context", p.context)
             })
         }
         return decode(PlaysAccepted.serializer(), send(request("POST", "plays", body = body.toString().encodeToByteArray()))).accepted
     }
+
+    // region Mixes
+
+    suspend fun mixes(language: String = "it", zone: ZoneId = ZoneId.systemDefault()): List<MixSummary> =
+        get<MixList>("mixes", mixQuery(language, zone)).mixes
+
+    suspend fun mix(id: String, language: String = "it", zone: ZoneId = ZoneId.systemDefault()): MixDetail =
+        get("mixes/${pathSafe(id)}", mixQuery(language, zone))
+
+    /** "Altri brani": the mix made again with other songs (same id). Some mixes come back as they were. */
+    suspend fun refreshMix(id: String, language: String = "it", zone: ZoneId = ZoneId.systemDefault()): MixDetail =
+        decode(MixDetail.serializer(), send(request("POST", "mixes/${pathSafe(id)}/refresh", mixQuery(language, zone), "{}".encodeToByteArray())))
+
+    suspend fun mixOptions(language: String = "it"): MixOptions = get("mixes/options", listOf("lang" to language))
+
+    /** "Crea un mix": a new mix (kind `custom`, kept 7 days). 409 `learning` and 404 `nothing_found` come as [JadeServerError.Api]. */
+    suspend fun createMix(mood: String?, seed: MixSeed?, minutes: Int, language: String = "it", zone: ZoneId = ZoneId.systemDefault()): MixDetail {
+        val body = buildJsonObject {
+            put("minutes", minutes)
+            if (mood != null) put("mood", mood)
+            if (seed != null) put("seed", buildJsonObject { put("kind", seed.kind); put("value", seed.value) })
+        }
+        return decode(MixDetail.serializer(), send(request("POST", "mixes", mixQuery(language, zone), body.toString().encodeToByteArray())))
+    }
+
+    suspend fun deleteMix(id: String) {
+        send(request("DELETE", "mixes/${pathSafe(id)}"))
+    }
+
+    // endregion
 
     // region Suggestions
 
@@ -245,6 +278,13 @@ class JadeServerClient(
 
     companion object {
         const val DEFAULT_PORT = 8484
+
+        internal fun mixQuery(language: String, zone: ZoneId): List<Pair<String, String>> {
+            val offset = zone.rules.getOffset(Instant.now()).totalSeconds / 60
+            return listOf("lang" to language, "tz" to zone.id, "tzOffset" to offset.toString())
+        }
+
+        internal fun pathSafe(id: String): String = me.paluello.jade.core.http.encode(id)
 
         /** Where Jade-Server probably is: the same machine as Jellyfin, port 8484. */
         fun guesses(nearJellyfin: String): List<String> {

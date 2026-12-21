@@ -47,6 +47,24 @@ class DemoServerTransport : HttpTransport {
                 "GET suggestions/for-you" -> return 200 to mapOf("status" to "ok", "tracks" to forYou)
                 "GET suggestions/rediscover" -> return 200 to mapOf("status" to "ok", "tracks" to rediscover)
                 "GET suggestions/radio" -> return 200 to mapOf("status" to "ok", "tracks" to forYou + rediscover)
+                "GET mixes" -> return 200 to mapOf("generatedAt" to iso(-3_600), "mixes" to mixes.map { it.first })
+                "GET mixes/options" -> return 200 to mapOf(
+                    "moods" to listOf(
+                        mapOf("key" to "chill", "name" to "Tranquillo"), mapOf("key" to "energy", "name" to "Carico"),
+                        mapOf("key" to "focus", "name" to "Concentrato"), mapOf("key" to "melancholy", "name" to "Malinconico"),
+                        mapOf("key" to "party", "name" to "Festa"),
+                    ),
+                    "genres" to listOf(
+                        mapOf("key" to "cantautorato", "name" to "Cantautorato", "trackCount" to 412),
+                        mapOf("key" to "indie-folk", "name" to "Indie folk", "trackCount" to 188),
+                        mapOf("key" to "punk", "name" to "Punk", "trackCount" to 96),
+                    ),
+                    "minutes" to listOf(30, 60, 120),
+                )
+                "POST mixes" -> return 200 to mixes[0].first + mapOf(
+                    "id" to "demo-mix-custom", "kind" to "custom", "title" to "Cantautori tranquilli", "featured" to false,
+                    "tracks" to mixes[0].second,
+                )
                 "GET suggestions/hidden" -> return 200 to mapOf("items" to listOf(mapOf("kind" to "artist", "key" to "Gino Ferla", "label" to "Gino Ferla")))
                 "GET library/health" -> return 200 to libraryHealth
                 "GET library/checkup" -> return 200 to checkup
@@ -57,6 +75,11 @@ class DemoServerTransport : HttpTransport {
             }
             if (method == "GET" && path.startsWith("catalog/albums/")) return 200 to albumDetail(path.removePrefix("catalog/albums/"))
             if (method == "GET" && path.startsWith("catalog/artists/")) return 200 to mapOf("id" to "demo-mb-bigthief", "name" to "Vento Basso", "albums" to albums)
+            if (method == "DELETE" && path.startsWith("mixes/")) return 204 to emptyMap<String, Any>()
+            if (path.startsWith("mixes/")) {
+                val id = path.removePrefix("mixes/").removeSuffix("/refresh")
+                mixes.firstOrNull { it.first["id"] == id }?.let { (summary, tracks) -> return 200 to summary + mapOf("tracks" to tracks) }
+            }
             if (path.startsWith("requests/")) {
                 val id = path.removePrefix("requests/").takeWhile { it.isDigit() }.toIntOrNull()
                 requests.firstOrNull { it["id"] == id }?.let { return 200 to it }
@@ -183,6 +206,42 @@ class DemoServerTransport : HttpTransport {
             mapOf("trackId" to "demo-t-28", "name" to "Metà e metà", "artist" to "Ottavio Riva", "because" to mapOf("kind" to "rediscover", "months" to 4)),
             mapOf("trackId" to "demo-t-20", "name" to "Fili d'erba", "artist" to "Vento Basso", "because" to mapOf("kind" to "rediscover", "months" to 3)),
         )
+
+        /** The demo's mixes: today's in the evening, the top of a genre, the weekly one and the rediscover one. */
+        private val mixes: List<Pair<Map<String, Any>, List<Map<String, Any>>>>
+            get() {
+                val daily = mapOf(
+                    "id" to "demo-mix-today", "kind" to "today", "title" to "Lunedì sera", "subtitle" to "Le Persiane, Vento Basso, Ottavio Riva",
+                    "description" to "Tranquillo, per staccare: i cantautori che ascolti la sera e brani simili che senti poco.",
+                    "mood" to "chill", "status" to "ok", "trackCount" to forYou.size + 2, "featured" to true,
+                    "coverTrackIds" to listOf("demo-t-9", "demo-t-16", "demo-t-30"), "updatedAt" to iso(-3_600), "expiresAt" to iso(36_000),
+                )
+                val genre = mapOf(
+                    "id" to "demo-mix-genre", "kind" to "genre-top", "title" to "Top cantautori", "subtitle" to "I tuoi più ascoltati del genere",
+                    "description" to "I brani di cantautorato che ascolti di più, dal primo in giù.",
+                    "status" to "ok", "trackCount" to 4, "coverTrackIds" to listOf("demo-t-34", "demo-t-33", "demo-t-2"),
+                )
+                val weekly = mapOf(
+                    "id" to "demo-mix-weekly", "kind" to "weekly", "title" to "La tua settimana", "subtitle" to "Nuovo ogni lunedì",
+                    "description" to "Un giro tra artisti simili a quelli che hai ascoltato questa settimana.",
+                    "mood" to "energy", "status" to "ok", "trackCount" to 4, "coverTrackIds" to listOf("demo-t-25", "demo-t-19", "demo-t-28"),
+                )
+                val again = mapOf(
+                    "id" to "demo-mix-rediscover", "kind" to "rediscover", "title" to "Riscopri", "subtitle" to "Li amavi, non li senti da mesi",
+                    "description" to "Brani che hai ascoltato tanto e poi lasciato lì.",
+                    "status" to "ok", "trackCount" to rediscover.size, "coverTrackIds" to listOf("demo-t-33", "demo-t-2", "demo-t-20"),
+                )
+                val dailyTracks = forYou + listOf(
+                    mapOf("trackId" to "demo-t-3", "name" to "Stanze vuote", "artist" to "Le Persiane", "because" to mapOf("kind" to "rediscover", "months" to 4)),
+                    mapOf("trackId" to "demo-t-28", "name" to "Metà e metà", "artist" to "Ottavio Riva", "because" to mapOf("kind" to "similar", "artist" to "Le Persiane")),
+                )
+                return listOf(
+                    daily to dailyTracks,
+                    genre to listOf(forYou[3], rediscover[0], rediscover[1], forYou[1]),
+                    weekly to listOf(forYou[4], forYou[5], rediscover[2], forYou[2]),
+                    again to rediscover,
+                )
+            }
 
         private val libraryHealth: Map<String, Any>
             get() = mapOf(
