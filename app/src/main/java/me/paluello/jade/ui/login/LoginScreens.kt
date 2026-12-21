@@ -6,6 +6,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,6 +41,9 @@ import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -66,7 +71,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -79,6 +86,9 @@ import kotlinx.coroutines.launch
 import me.paluello.jade.R
 import me.paluello.jade.core.jellyfin.DiscoveredServer
 import me.paluello.jade.core.jellyfin.JellyfinError
+import me.paluello.jade.core.server.JadeBridge
+import me.paluello.jade.ui.settings.pairingMessage
+import me.paluello.jade.ui.settings.scanPairInvite
 import me.paluello.jade.ui.Jade
 import me.paluello.jade.ui.Secondary
 import me.paluello.jade.ui.StatusGreen
@@ -86,19 +96,35 @@ import me.paluello.jade.ui.StatusOrange
 import me.paluello.jade.ui.TileFill
 import me.paluello.jade.ui.model
 
-private enum class Step { WELCOME, SERVER, ACCOUNT }
+private enum class Step { WELCOME, CHOICE, SERVER, PAIR, ACCOUNT, AWAY }
 
-/** First run: a welcome with the logo, then the server (found on the Wi-Fi or typed), then the account. */
+/**
+ * First run: a welcome with the logo, then how to reach the music: Jellyfin (found on the Wi-Fi or typed)
+ * or Jade-Server (its QR or code, from any network), then the account. [demo] stops at a step, for screenshots.
+ */
 @Composable
-fun LoginScreen() {
-    var step by rememberSaveable { mutableStateOf(Step.WELCOME) }
+fun LoginScreen(demo: String? = null) {
+    var step by rememberSaveable { mutableStateOf(Step.entries.firstOrNull { it.name.equals(demo, ignoreCase = true) } ?: Step.WELCOME) }
     var address by rememberSaveable { mutableStateOf(model.settings.lastServer) }
-    var serverName by rememberSaveable { mutableStateOf<String?>(null) }
-    BackHandler(enabled = step != Step.WELCOME) { step = if (step == Step.ACCOUNT) Step.SERVER else Step.WELCOME }
+    var serverName by rememberSaveable { mutableStateOf(if (demo != null) "Casa" else null) }
+    // The QR of a Jade-Server's /pair page opened from outside: straight to the pairing step.
+    LaunchedEffect(model.pendingPairInvite) { if (model.pendingPairInvite != null) step = Step.PAIR }
+    fun back() {
+        step = when (step) {
+            Step.ACCOUNT -> Step.SERVER
+            Step.AWAY -> Step.PAIR
+            Step.SERVER, Step.PAIR -> Step.CHOICE
+            else -> Step.WELCOME
+        }
+    }
+    BackHandler(enabled = step != Step.WELCOME) { back() }
     when (step) {
-        Step.WELCOME -> WelcomeStep { step = Step.SERVER }
-        Step.SERVER -> ServerStep(address, { address = it }, onBack = { step = Step.WELCOME }) { name -> serverName = name; step = Step.ACCOUNT }
-        Step.ACCOUNT -> AccountStep(address, serverName, onBack = { step = Step.SERVER })
+        Step.WELCOME -> WelcomeStep { step = Step.CHOICE }
+        Step.CHOICE -> ChoiceStep(onBack = ::back) { jadeServer -> step = if (jadeServer) Step.PAIR else Step.SERVER }
+        Step.SERVER -> ServerStep(address, { address = it }, onBack = ::back) { name -> serverName = name; step = Step.ACCOUNT }
+        Step.PAIR -> PairStep(onBack = ::back) { name -> serverName = name; step = Step.AWAY }
+        Step.ACCOUNT -> AccountStep(address, serverName, away = false, onBack = ::back)
+        Step.AWAY -> AccountStep(address, serverName, away = true, onBack = ::back)
     }
 }
 
@@ -143,12 +169,12 @@ private fun Feature(icon: ImageVector, text: String) {
 @Composable
 private fun YellowButton(title: String, enabled: Boolean = true, working: Boolean = false, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().height(54.dp).clip(CircleShape).background(Jade.copy(alpha = if (enabled) 1f else 0.35f))
+        Modifier.fillMaxWidth().height(54.dp).clip(CircleShape).background(if (enabled) Jade else TileFill)
             .clickable(enabled = enabled && !working, onClick = onClick),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
         if (working) { CircularProgressIndicator(Modifier.size(20.dp), color = Color.Black, strokeWidth = 2.dp); Spacer(Modifier.width(10.dp)) }
-        Text(if (working) "Un attimo…" else title, color = Color.Black, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Text(if (working) "Un attimo…" else title, color = if (enabled) Color.Black else Color.White.copy(alpha = 0.55f), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -156,7 +182,10 @@ private fun YellowButton(title: String, enabled: Boolean = true, working: Boolea
 @Composable
 private fun OnboardingPage(
     title: String, subtitle: String, buttonTitle: String, isWorking: Boolean, isEnabled: Boolean,
-    onBack: () -> Unit, action: () -> Unit, content: @Composable ColumnScope.() -> Unit,
+    onBack: () -> Unit, action: () -> Unit,
+    /** Off where the keyboard is up from the start and the fields need the room. */
+    showsLogo: Boolean = true,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     Box(
         Modifier.fillMaxSize().background(Color.Black)
@@ -168,7 +197,7 @@ private fun OnboardingPage(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).widthIn(max = 520.dp),
                 verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
-                Image(painterResource(R.drawable.logo), null, Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)))
+                if (showsLogo) Image(painterResource(R.drawable.logo), null, Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)))
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(title, fontSize = 32.sp, fontWeight = FontWeight.Bold)
                     Text(subtitle, fontSize = 17.sp, color = Secondary)
@@ -286,7 +315,7 @@ private fun ServerStep(address: String, setAddress: (String) -> Unit, onBack: ()
 }
 
 @Composable
-private fun AccountStep(address: String, serverName: String?, onBack: () -> Unit) {
+private fun AccountStep(address: String, serverName: String?, away: Boolean, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var username by rememberSaveable { mutableStateOf(model.settings.lastUser) }
     var password by remember { mutableStateOf("") }
@@ -301,7 +330,7 @@ private fun AccountStep(address: String, serverName: String?, onBack: () -> Unit
             isWorking = true
             errorMessage = null
             try {
-                model.signIn(address, username, password)
+                if (away) model.signInAway(username, password) else model.signIn(address, username, password)
                 model.settings.lastUser = username
             } catch (e: CancellationException) {
                 throw e
@@ -316,14 +345,17 @@ private fun AccountStep(address: String, serverName: String?, onBack: () -> Unit
 
     OnboardingPage(
         "Accedi", "Usa il tuo account di ${serverName ?: "Jellyfin"}. Ognuno in famiglia può avere il proprio.",
-        "Accedi", isWorking, username.isNotEmpty(), onBack, { signIn() },
+        "Accedi", isWorking, username.isNotEmpty(), onBack, { signIn() }, showsLogo = false,
     ) {
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.06f)).padding(14.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Icon(Icons.Filled.Dns, null, tint = Jade)
-            Text(serverName ?: address, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Column(Modifier.weight(1f)) {
+                Text(serverName ?: if (away) "Jellyfin" else address, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                if (away) Text("Tramite Jade-Server", fontSize = 12.sp, color = Secondary)
+            }
             Icon(Icons.Filled.CheckCircle, null, tint = StatusGreen)
         }
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -331,6 +363,96 @@ private fun AccountStep(address: String, serverName: String?, onBack: () -> Unit
                 KeyboardOptions(imeAction = ImeAction.Next, autoCorrectEnabled = false), onDone = { passwordFocus.requestFocus() }, modifier = Modifier.focusRequester(userFocus))
             OnboardingField(password, { password = it }, "Password", Icons.Filled.Key,
                 KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Go), onDone = { signIn() }, password = true, modifier = Modifier.focusRequester(passwordFocus))
+        }
+        errorMessage?.let { ErrorNote(it) }
+    }
+}
+
+/** "Come ti colleghi?": Jellyfin directly, or through Jade-Server from anywhere. */
+@Composable
+private fun ChoiceStep(onBack: () -> Unit, next: (jadeServer: Boolean) -> Unit) {
+    var jadeServer by rememberSaveable { mutableStateOf(false) }
+    OnboardingPage(
+        "Come ti colleghi?", "Jade usa il tuo Jellyfin. Se hai anche Jade-Server puoi configurare tutto da qualunque rete, anche fuori casa.",
+        "Continua", false, true, onBack, { next(jadeServer) },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            ChoiceCard("Jellyfin", "Lo cerco sulla rete Wi-Fi di casa, oppure scrivi tu l'indirizzo.", Icons.Filled.Dns, !jadeServer) { jadeServer = false }
+            ChoiceCard("Ho Jade-Server", "Inquadri il QR o incolli il codice della sua pagina :8484/pair. Funziona anche fuori casa.", Icons.Filled.QrCodeScanner, jadeServer) { jadeServer = true }
+        }
+    }
+}
+
+@Composable
+private fun ChoiceCard(title: String, text: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(18.dp)
+    Row(
+        Modifier.fillMaxWidth().clip(shape).background(TileFill).border(2.dp, if (selected) Jade else Color.Transparent, shape)
+            .selectable(selected, role = Role.RadioButton, onClick = onClick).padding(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Icon(icon, null, tint = Jade, modifier = Modifier.size(28.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Text(text, fontSize = 15.sp, color = Secondary)
+        }
+        Icon(if (selected) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked, null, tint = if (selected) Jade else Secondary)
+    }
+}
+
+/** Pairing with Jade-Server's /pair page, from any network: then Jellyfin's sign-in goes through it. */
+@Composable
+private fun PairStep(onBack: () -> Unit, next: (String) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var code by remember { mutableStateOf("") }
+    var working by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    fun pair(invite: JadeBridge.PairInvite) {
+        if (working) return
+        scope.launch {
+            working = true
+            errorMessage = null
+            try {
+                next(model.startAwaySignIn(invite))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                errorMessage = (e as? JellyfinError)?.italian ?: pairingMessage(e)
+            } finally {
+                working = false
+            }
+        }
+    }
+
+    val pending = model.pendingPairInvite
+    LaunchedEffect(pending) {
+        if (pending != null) {
+            model.pendingPairInvite = null
+            pair(pending)
+        }
+    }
+
+    val invite = JadeBridge.PairInvite.parse(code)
+    OnboardingPage(
+        "Jade-Server", "Sul computer apri la pagina di Jade-Server (l'indirizzo del NAS con :8484/pair alla fine) e premi Abbina un telefono.",
+        "Abbina con il codice", working, invite != null, onBack, { invite?.let(::pair) },
+    ) {
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(TileFill)
+                .clickable(enabled = !working) { errorMessage = null; scanPairInvite(context, ::pair) { errorMessage = it } }.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Icon(Icons.Filled.QrCodeScanner, null, tint = Jade, modifier = Modifier.size(28.dp))
+            Text("Scansiona il QR", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Icon(Icons.Filled.ArrowCircleRight, null, tint = Jade, modifier = Modifier.size(28.dp))
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Oppure incolla il codice", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            OnboardingField(code, { code = it }, "Copia il codice dalla pagina", Icons.Filled.ContentPaste,
+                KeyboardOptions(imeAction = ImeAction.Go, autoCorrectEnabled = false), onDone = { invite?.let(::pair) })
+            Text("Il QR e il codice valgono 10 minuti e per un solo telefono. Jade-Server deve essere alla 1.6 o più nuovo.", fontSize = 13.sp, color = Secondary)
         }
         errorMessage?.let { ErrorNote(it) }
     }

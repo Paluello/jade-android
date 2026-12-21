@@ -14,6 +14,9 @@ shot() {
   adb exec-out screencap -p > "$OUT/$name.png"
 }
 shot home
+for step in welcome choice server pair account away; do
+  shot "onboarding-$step" --es demoOnboarding "$step"
+done
 shot libreria --es demoTab library
 shot ricerca --es demoTab search
 shot account --es demoTab account

@@ -131,11 +131,12 @@ fun ConnectionPage() {
     SettingsPage("Connessione") {
         SettingsGroup { Box(Modifier.padding(14.dp)) { ConnectionStatusRow(large = true) } }
         SettingsGroup("Come arriva la musica") {
-            SettingsRow("Jellyfin", Icons.Filled.MusicNote, Blue, subtitle = model.homeServerAddress,
+            SettingsRow("Jellyfin", Icons.Filled.MusicNote, Blue, subtitle = if (model.homeIsUnknown) "Indirizzo di casa non ancora trovato" else model.homeServerAddress,
                 value = if (model.jellyfinViaBridge) "Tramite Jade-Server" else if (model.isOffline) "Non raggiungibile" else "Diretto")
             SettingsRow("Jade-Server", Icons.Filled.Storage, Jade, iconColor = Color.Black,
                 subtitle = if (server.isConnected) "Abbinato, tramite iroh" else "Non abbinato", value = serverRoute())
         }
+        if (model.homeIsUnknown) HomeAddressGroup()
         if (server.bridgeInfo != null) {
             SettingsGroup("Strada per Jellyfin") {
                 RouteChoice(JellyfinRoute.AUTOMATIC, "Automatica", "Diretto a casa, tramite Jade-Server fuori")
@@ -162,6 +163,44 @@ fun ConnectionPage() {
             FormButton("Controlla di nuovo", enabled = !model.isCheckingRoute, trailing = {
                 if (model.isCheckingRoute) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
             }) { model.checkRoute() }
+        }
+    }
+}
+
+/**
+ * Signed in through Jade-Server: Jade looks for Jellyfin at home by itself on the Wi-Fi; here it can be typed.
+ * Without it everything still works through Jade-Server: at home the direct way is faster.
+ */
+@Composable
+private fun HomeAddressGroup() {
+    val scope = rememberCoroutineScope()
+    var address by remember { mutableStateOf("") }
+    var working by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    SettingsGroup("Jellyfin a casa", "Hai configurato Jade da fuori casa, tramite Jade-Server. Quando sei sul Wi-Fi di casa Jade cerca Jellyfin da sola; se non lo trova scrivi qui l'indirizzo che usi nel browser. Non è obbligatorio: tutto funziona già tramite Jade-Server, download compresi, ma a casa la strada diretta è più veloce.") {
+        OutlinedTextField(
+            value = address, onValueChange = { address = it },
+            placeholder = { Text("es. 192.168.1.5:8096") }, singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+        )
+        error?.let { Text(it, color = StatusOrange, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
+        FormButton("Usa questo indirizzo", enabled = address.isNotBlank() && !working, trailing = {
+            if (working) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+        }) {
+            scope.launch {
+                working = true
+                error = null
+                try {
+                    model.setHomeAddress(address)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    error = (e as? me.paluello.jade.core.jellyfin.JellyfinError)?.italian ?: e.message
+                } finally {
+                    working = false
+                }
+            }
         }
     }
 }
@@ -236,7 +275,7 @@ fun DownloadsPage() {
                 if (downloads.failedCount > 0) FormButton("Riprova i ${downloads.failedCount} non riusciti", Icons.Filled.Refresh) { downloads.retryFailed() }
             }
         }
-        SettingsGroup(footer = "I download partono quando Jellyfin è raggiungibile direttamente, cioè a casa.") {
+        SettingsGroup(footer = "A casa i download arrivano direttamente da Jellyfin, fuori casa passano da Jade-Server. Vanno avanti anche con lo schermo spento.") {
             LabeledRow("Scarica solo con Wi-Fi") {
                 Switch(wifiOnly, onCheckedChange = { wifiOnly = it; downloads.wifiOnly = it },
                     colors = SwitchDefaults.colors(checkedTrackColor = Jade, checkedThumbColor = Color.Black))

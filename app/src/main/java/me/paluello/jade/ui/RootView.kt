@@ -59,6 +59,8 @@ data class DemoOptions(
     val playerMode: String? = null,
     /** online | requests | request | checkup: opens a Jade-Server page (screenshots, demo server). */
     val route: String? = null,
+    /** welcome|choice|server|pair|account|away: the first run, stopped at that step. */
+    val onboarding: String? = null,
 )
 
 @Composable
@@ -66,7 +68,7 @@ fun RootView(demo: DemoOptions) {
     Box(Modifier.fillMaxSize()) {
         when (val phase = model.phase) {
             AppModel.Phase.Starting -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            AppModel.Phase.SignedOut -> LoginScreen()
+            AppModel.Phase.SignedOut -> LoginScreen(demo.onboarding)
             is AppModel.Phase.SignedIn -> {
                 key(phase.library) { RootTabs(demo) }
                 // "Hai un Jade-Server?": after the first sign-in, from Impostazioni or from a jade://pair link.

@@ -48,6 +48,27 @@ class ServerAddressTests {
         assertEquals(listOf("https://casa.it/jellyfin"), ServerAddress.candidates("https://casa.it/jellyfin/web/index.html?x=1"))
 }
 
+class AwaySessionTests {
+    private val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+    private val away = me.paluello.jade.core.jellyfin.JellyfinSession("http://jellyfin.iroh", "s", "u", "mattia", "t")
+
+    @Test fun standInMeansHomeIsUnknown() {
+        assertTrue(away.homeIsUnknown)
+        assertFalse(away.copy(baseUrl = "http://192.168.1.5:8096").homeIsUnknown)
+    }
+
+    @Test fun savedSessionKeepsTheStandIn() {
+        val saved = json.encodeToString(me.paluello.jade.core.jellyfin.JellyfinSession.serializer(), away)
+        assertEquals(away, json.decodeFromString(me.paluello.jade.core.jellyfin.JellyfinSession.serializer(), saved))
+    }
+
+    @Test fun localAddressIsOptional() {
+        fun info(text: String) = json.decodeFromString(me.paluello.jade.core.jellyfin.PublicServerInfo.serializer(), text)
+        assertEquals("http://172.17.0.2:8096", info("""{"Id":"s","LocalAddress":"http://172.17.0.2:8096"}""").localAddress)
+        assertNull(info("""{"Id":"s"}""").localAddress)
+    }
+}
+
 class PlayQueueTests {
     private val q = PlayQueue(listOf("a", "b", "c", "d"), 1)
 

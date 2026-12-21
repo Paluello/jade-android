@@ -129,6 +129,19 @@ fun JadeServerNeededSheet(feature: JadeServerFeature, onDismiss: () -> Unit) {
 
 private enum class SetupStep { SEARCH, MANUAL, INSTALL, DONE }
 
+/** Opens Google's QR reader (no camera permission needed) on the /pair page's code. */
+fun scanPairInvite(context: android.content.Context, onInvite: (JadeBridge.PairInvite) -> Unit, onError: (String) -> Unit) {
+    val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
+    GmsBarcodeScanning.getClient(context, options).startScan()
+        .addOnSuccessListener { barcode ->
+            val invite = barcode.rawValue?.let { JadeBridge.PairInvite.parse(it) }
+            if (invite != null) onInvite(invite) else onError("Questo QR non è quello di Jade-Server. Inquadra il QR della pagina :8484/pair.")
+        }
+        .addOnFailureListener {
+            onError("Non riesco ad aprire la fotocamera. Copia il codice dalla pagina di Jade-Server e incollalo qui sotto.")
+        }
+}
+
 /** The message shown when pairing fails. */
 fun pairingMessage(error: Throwable): String = when {
     error is JadeServerError.Api && error.code == "pair_refused" ->
@@ -330,15 +343,7 @@ private fun SetupManual(onPair: (JadeBridge.PairInvite) -> Unit, onDone: () -> U
 
     fun scan() {
         error = null
-        val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
-        GmsBarcodeScanning.getClient(context, options).startScan()
-            .addOnSuccessListener { barcode ->
-                val invite = barcode.rawValue?.let { JadeBridge.PairInvite.parse(it) }
-                if (invite != null) onPair(invite) else error = "Questo QR non è quello di Jade-Server. Inquadra il QR della pagina :8484/pair."
-            }
-            .addOnFailureListener {
-                error = "Non riesco ad aprire la fotocamera. Copia il codice dalla pagina di Jade-Server e incollalo qui sotto."
-            }
+        scanPairInvite(context, onPair) { error = it }
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
