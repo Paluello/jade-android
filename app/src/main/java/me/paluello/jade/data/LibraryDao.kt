@@ -239,7 +239,7 @@ interface LibraryDao {
     @Query("SELECT * FROM play WHERE endedAt IS NULL")
     suspend fun openPlays(): List<Play>
 
-    @Query("SELECT id, trackId, playedAt, secondsPlayed, durationSeconds, skipped FROM play WHERE endedAt IS NOT NULL AND counted AND NOT sentToJellyfin ORDER BY playedAt LIMIT :limit")
+    @Query("SELECT id, trackId, playedAt, secondsPlayed, durationSeconds, skipped, context FROM play WHERE endedAt IS NOT NULL AND counted AND NOT sentToJellyfin ORDER BY playedAt LIMIT :limit")
     suspend fun playsForJellyfin(limit: Int): List<PendingPlay>
 
     @Query("UPDATE play SET sentToJellyfin = 1 WHERE id = :id")
@@ -248,8 +248,17 @@ interface LibraryDao {
     @Query("UPDATE track SET playCount = playCount + 1 WHERE id = :trackId")
     suspend fun bumpPlayCount(trackId: String)
 
-    @Query("SELECT id, trackId, playedAt, secondsPlayed, durationSeconds, skipped FROM play WHERE endedAt IS NOT NULL AND NOT sentToServer ORDER BY playedAt LIMIT :limit")
+    @Query("SELECT id, trackId, playedAt, secondsPlayed, durationSeconds, skipped, context FROM play WHERE endedAt IS NOT NULL AND NOT sentToServer ORDER BY playedAt LIMIT :limit")
     suspend fun playsForServer(limit: Int): List<PendingPlay>
+
+    @Query("SELECT trackId, playedAt FROM play WHERE counted")
+    suspend fun listenedPlays(): List<PlayMoment>
+
+    @Query("SELECT * FROM track WHERE playCount > 0 ORDER BY playCount DESC LIMIT :limit")
+    suspend fun mostPlayedTracks(limit: Int): List<Track>
+
+    @Query("SELECT * FROM track WHERE isFavorite = 1")
+    suspend fun likedTracks(): List<Track>
 
     @Query("UPDATE play SET sentToServer = 1 WHERE id IN (:ids)")
     suspend fun markPlaysSentToServer(ids: List<Long>)

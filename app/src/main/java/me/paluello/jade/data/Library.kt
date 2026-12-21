@@ -6,6 +6,11 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.withTransaction
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+import me.paluello.jade.core.logic.LocalMix
+import me.paluello.jade.core.logic.LocalMixes
+import me.paluello.jade.core.logic.MixPlay
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import me.paluello.jade.core.jellyfin.Lyrics
@@ -17,7 +22,7 @@ import java.time.Instant
 @Database(
     entities = [Artist::class, Album::class, AlbumArtist::class, Track::class, Playlist::class, PlaylistItem::class,
         Download::class, Play::class, Lyric::class, SyncState::class, SyncSeen::class, SyncTotal::class, Meta::class],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -29,6 +34,13 @@ private val lyricJson = Json { ignoreUnknownKeys = true }
 private val lineListSerializer = ListSerializer(Lyrics.Line.serializer())
 
 /** The local copy of the Jellyfin library, with the bits of logic that span several queries. */
+/** 0.3.0: plays remember where they were played from (a mix), for Jade-Server. */
+val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE play ADD COLUMN context TEXT")
+    }
+}
+
 class Library(val db: JadeDatabase) {
     val dao: LibraryDao = db.dao()
 
@@ -160,8 +172,8 @@ class Library(val db: JadeDatabase) {
 
     /** A song starts: the row exists at once (so a closed app loses little), but Home's "recently played"
      *  ignores it until the song counts as listened (see [PlayRules]): a skip or a few seconds never show there. */
-    suspend fun startPlay(trackId: String, durationSeconds: Double?, at: Instant = Instant.now()): Long =
-        dao.insertPlay(Play(trackId = trackId, playedAt = at, durationSeconds = durationSeconds))
+    suspend fun startPlay(trackId: String, durationSeconds: Double?, context: String? = null, at: Instant = Instant.now()): Long =
+        dao.insertPlay(Play(trackId = trackId, playedAt = at, durationSeconds = durationSeconds, context = context))
 
     /** Saves how long the song has been listened to so far. Once it passes the listened threshold the play
      *  counts at once, so its album joins "recently played" mid-song. */
@@ -194,6 +206,17 @@ class Library(val db: JadeDatabase) {
 
     // endregion
 
+    // region Mixes
+
+    /** Home's mixes made on the device (see [LocalMixes]): today's, most played, Riscopri, liked. */
+    suspend fun localMixes(now: Instant = Instant.now()): List<LocalMix<Track>> {
+        val plays = dao.listenedPlays().map { MixPlay(it.trackId, it.playedAt) }
+        val known = dao.mostPlayedTracks(300) + tracks(LocalMixes.recentTrackIds(plays, now).toList())
+        return LocalMixes.make(plays, known, dao.likedTracks(), { it.id }, { it.playCount }, now)
+    }
+
+    // endregion
+
     // region Lyrics
 
     /** Stores the lyrics fetched for a song; null records that it has none, so it is not asked again. */
@@ -222,7 +245,8 @@ class Library(val db: JadeDatabase) {
     companion object {
         fun open(context: Context): Library = Library(
             Room.databaseBuilder(context, JadeDatabase::class.java, "library.sqlite")
-                // The library can always be rebuilt from Jellyfin.
+                // Migrations keep the plays not sent yet; anything else can be rebuilt from Jellyfin.
+                .addMigrations(MIGRATION_1_2)
                 .fallbackToDestructiveMigration()
                 .build()
         )
