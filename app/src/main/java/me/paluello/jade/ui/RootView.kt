@@ -1,6 +1,7 @@
 package me.paluello.jade.ui
 
 import androidx.activity.compose.BackHandler
+import me.paluello.jade.ui.server.loadHomeMixes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -106,6 +107,7 @@ fun RootTabs(demo: DemoOptions) {
             "requests" -> navigators.getValue(AppTab.LIBRARY).push(Route.Requests)
             "request" -> navigators.getValue(AppTab.LIBRARY).apply { push(Route.Requests); push(Route.RequestPage(41)) }
             "checkup" -> navigators.getValue(AppTab.ACCOUNT).push(Route.Checkup)
+            "mix" -> model.loadHomeMixes().first.firstOrNull()?.let { home.push(Route.MixPage(it)) }
         }
     }
 

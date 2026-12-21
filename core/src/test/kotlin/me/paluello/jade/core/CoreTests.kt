@@ -14,6 +14,9 @@ import me.paluello.jade.core.logic.SearchFold
 import me.paluello.jade.core.server.DemoServerTransport
 import me.paluello.jade.core.server.JadeServerClient
 import me.paluello.jade.core.server.JadeServerError
+import me.paluello.jade.core.server.MixSeed
+import me.paluello.jade.core.server.PlayUpload
+import me.paluello.jade.core.server.SuggestionReason
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -136,6 +139,67 @@ class JadeServerClientTests {
         assertEquals(6, client.forYou().tracks.size)
         assertEquals("Jade-Server", client.health().name)
         assertEquals(11, client.album("demo-rg-capacity").editions.first().tracks.size)
+    }
+
+    @Test fun demoServerAnswersMixes() = runTest {
+        val client = JadeServerClient(DemoServerTransport.link, DemoServerTransport())
+        val mixes = client.mixes()
+        assertEquals(4, mixes.size)
+        assertEquals("today", mixes[0].kind)
+        assertEquals(true, mixes[0].featured)
+        assertEquals("chill", mixes[0].mood)
+        assertTrue(mixes.all { it.isReady })
+        val today = client.mix("demo-mix-today")
+        assertEquals("Lunedì sera", today.title)
+        assertEquals(8, today.tracks.size)
+        assertEquals("Tra i tuoi brani piaciuti", today.tracks[0].because.text)
+        assertEquals("demo-mix-genre", client.refreshMix("demo-mix-genre").mix.id)
+        val options = client.mixOptions()
+        assertEquals(5, options.moods.size)
+        assertEquals(listOf(30, 60, 120), options.minutes)
+        val made = client.createMix("chill", MixSeed.Genre("cantautorato"), 60)
+        assertEquals("custom", made.kind)
+        client.deleteMix("demo-mix-custom")
+    }
+
+    @Test fun mixRequestsCarryLanguageTimeZoneAndSeed() = runTest {
+        val urls = mutableListOf<String>()
+        var body = ""
+        val client = JadeServerClient("http://nas:8484", "t", HttpTransport {
+            urls += it.url
+            body = it.body?.decodeToString().orEmpty()
+            HttpResponse(200, """{"id":"m 1","kind":"custom","tracks":[]}""".encodeToByteArray(), emptyMap())
+        })
+        client.createMix("energy", MixSeed.Artist("Vento Basso"), 30, zone = java.time.ZoneId.of("Europe/Rome"))
+        assertTrue(urls.last().contains("lang=it") && urls.last().contains("tz=Europe%2FRome") && urls.last().contains("tzOffset="))
+        assertTrue(body.contains("\"seed\":{\"kind\":\"artist\",\"value\":\"Vento Basso\"}"))
+        assertTrue(body.contains("\"mood\":\"energy\"") && body.contains("\"minutes\":30"))
+        client.mix("m 1")
+        assertTrue(urls.last().contains("/mixes/m%201?"))
+    }
+
+    @Test fun playContextIsSent() = runTest {
+        var body = ""
+        val client = JadeServerClient("http://nas:8484", "t", HttpTransport {
+            body = it.body?.decodeToString().orEmpty()
+            HttpResponse(200, """{"accepted":2}""".encodeToByteArray(), emptyMap())
+        })
+        val at = java.time.Instant.parse("2026-12-21T20:00:00Z")
+        client.sendPlays(listOf(PlayUpload("a", at, 200.0, 210.0, false, context = "mix:today"), PlayUpload("b", at, 200.0, 210.0, false)))
+        assertTrue(body.contains("\"context\":\"mix:today\""))
+        assertEquals(1, Regex("context").findAll(body).count())
+    }
+
+    @Test fun newReasonTexts() {
+        assertEquals("Simile a Lampioni di Le Persiane", SuggestionReason("similar_track", artist = "Le Persiane", track = "Lampioni").text)
+        assertEquals("Suona come Lampioni di Le Persiane", SuggestionReason("sounds_like", artist = "Le Persiane", track = "Lampioni").text)
+        assertEquals("Lo ascolti spesso insieme a Lampioni", SuggestionReason("played_with", artist = "Le Persiane", track = "Lampioni").text)
+        assertEquals("Altro di Vento Basso", SuggestionReason("more_from", artist = "Vento Basso").text)
+        assertEquals("Lo ascolti spesso la sera", SuggestionReason("time_of_day", daypart = "evening").text)
+        assertEquals("Per un momento tranquillo", SuggestionReason("mood", mood = "chill").text)
+        assertEquals("Lo stai ascoltando di continuo", SuggestionReason("on_repeat").text)
+        assertEquals("Dal tuo genere più ascoltato", SuggestionReason("top_genre", tag = "punk").text)
+        assertNull(SuggestionReason("seed").text)
     }
 
     @Test fun guessesUseTheJellyfinHost() =

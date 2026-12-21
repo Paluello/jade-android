@@ -71,64 +71,6 @@ import me.paluello.jade.ui.model
 import me.paluello.jade.ui.screens.SwipeToRemove
 import kotlin.math.roundToInt
 
-/** A suggested song as shown in the app: the song from the local library and why it was picked. */
-data class SuggestedSong(val track: Track, val reason: SuggestionReason)
-
-/** Matches suggestions to songs in the local library (songs not synced yet are left out). */
-suspend fun AppModel.songs(list: SuggestionList): List<SuggestedSong> {
-    val reasons = mutableMapOf<String, SuggestionReason>()
-    list.tracks.forEach { reasons.putIfAbsent(it.trackId, it.because) }
-    val tracks = runCatching { library?.tracks(list.tracks.map { it.trackId }) }.getOrNull().orEmpty()
-    return tracks.mapNotNull { t -> reasons[t.id]?.let { SuggestedSong(t, it) } }
-}
-
-/** Home's "Per te" and "Riscopri": a row of songs with the reason under each. Tap plays the row from that song. */
-@Composable
-fun SuggestionShelf(title: String, subtitle: String, songs: List<SuggestedSong>, onHide: (SuggestedSong, Boolean) -> Unit) {
-    if (songs.isEmpty()) return
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Secondary)
-            }
-            OutlinedButton(onClick = { model.play(songs.map { it.track }) }) {
-                Icon(Icons.Filled.PlayArrow, null, tint = Jade, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(4.dp))
-                Text("Riproduci", color = Jade, fontWeight = FontWeight.SemiBold)
-            }
-        }
-        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            itemsIndexed(songs, key = { _, s -> s.track.id }) { index, song ->
-                SuggestionCard(song, onTap = { model.play(songs.map { it.track }, index) }, onHide = onHide)
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun SuggestionCard(song: SuggestedSong, onTap: () -> Unit, onHide: (SuggestedSong, Boolean) -> Unit) {
-    var menu by remember { mutableStateOf(false) }
-    val track = song.track
-    Box {
-        Column(Modifier.width(150.dp).combinedClickable(onClick = onTap, onLongClick = { menu = true }), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Artwork(track.albumId, null, Modifier.size(150.dp), cornerRadius = 10.dp, pixelSize = 320)
-            Text(track.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                color = if (model.player.current?.id == track.id) Jade else Color.White)
-            Text(track.artistLine ?: "", style = MaterialTheme.typography.bodySmall, color = Secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            song.reason.text?.let { Text(it, fontSize = 12.sp, color = Jade, maxLines = 2) }
-        }
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            TrackActionItems(track, onDismiss = { menu = false })
-            HorizontalDivider()
-            MenuItem("Non mi interessa questo brano", Icons.Filled.ThumbDown) { menu = false; onHide(song, false) }
-            val artist = track.albumArtistName ?: track.artistNames
-            if (artist != null) MenuItem("Non suggerirmi più $artist", Icons.Filled.PersonOff) { menu = false; onHide(song, true) }
-        }
-    }
-}
-
 /** Shown in Home while Jade-Server doesn't know enough of your plays yet. */
 @Composable
 fun LearningCard() {

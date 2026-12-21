@@ -108,6 +108,8 @@ data class Play(
     @ColumnInfo(defaultValue = "0") val counted: Boolean = false,
     @ColumnInfo(defaultValue = "0") val sentToJellyfin: Boolean = false,
     @ColumnInfo(defaultValue = "0") val sentToServer: Boolean = false,
+    /** Where it was played from: "mix:<id>" for a Jade-Server mix, null otherwise. Sent with the play. */
+    val context: String? = null,
 )
 
 /** Lyrics kept on the device. `lines` (JSON) is null when the song has none. */
@@ -175,7 +177,11 @@ data class PendingPlay(
     val secondsPlayed: Double,
     val durationSeconds: Double?,
     val skipped: Boolean,
+    val context: String? = null,
 )
+
+/** A listened play, for the mixes Jade makes on the device. */
+data class PlayMoment(val trackId: String, val playedAt: Instant)
 
 /** Row of the track table plus the lyric lines, for lyric search. */
 data class TrackWithLyric(
