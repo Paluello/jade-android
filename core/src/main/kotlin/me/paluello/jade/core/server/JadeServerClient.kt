@@ -161,6 +161,8 @@ class JadeServerClient(
     suspend fun request(id: Int): AlbumRequest = get("requests/$id")
     /** Whether Soulseek, Jellyfin and the disk work. Older servers (before 1.3) answer 404. */
     suspend fun status(): ServerStatus = get("status")
+    /** How to reach the server through iroh from outside home (Jade-Server 1.5+). */
+    suspend fun bridge(): BridgeInfo = get("bridge")
     suspend fun summary(): RequestSummary = get("requests/summary")
     suspend fun approve(id: Int): AlbumRequest = post("requests/$id/approve")
 

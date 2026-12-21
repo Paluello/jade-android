@@ -188,6 +188,28 @@ class PlayerModel(private val context: Context, private val settings: Settings) 
         connectService()
     }
 
+    /**
+     * The way to Jellyfin changed (home ⇄ Jade-Server's bridge): the song that is streaming is opened again
+     * on the new address, at the same point.
+     */
+    fun changeSession(newSession: JellyfinSession) {
+        if (session == null || session == newSession) return
+        session = newSession
+        val track = current ?: return
+        if (isLocal) return
+        val item = exo.currentMediaItem ?: return
+        val position = exo.currentPosition
+        val playing = exo.playWhenReady
+        val artwork = currentAlbum?.let { Uri.parse(JellyfinUrls.image(newSession, it.id, it.imageTag, 600)) }
+        val updated = item.buildUpon()
+            .setUri(Uri.parse(JellyfinUrls.audioStream(newSession, deviceId, track.id)))
+            .setMediaMetadata(item.mediaMetadata.buildUpon().setArtworkUri(artwork).build())
+            .build()
+        exo.setMediaItem(updated, position)
+        exo.prepare()
+        if (playing) exo.play()
+    }
+
     /** Keeps [PlaybackService] bound while the app runs, so the notification appears as soon as music plays. */
     private fun connectService() {
         if (controller != null) return

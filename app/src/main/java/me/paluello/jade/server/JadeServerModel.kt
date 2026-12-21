@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CancellationException
 import me.paluello.jade.core.http.HttpTransport
 import me.paluello.jade.core.jellyfin.JellyfinSession
+import me.paluello.jade.core.server.BridgeInfo
 import me.paluello.jade.core.server.DemoServerTransport
 import me.paluello.jade.core.server.HiddenSuggestion
 import me.paluello.jade.core.server.JadeServerClient
@@ -48,6 +49,11 @@ class JadeServerModel(
 
     val isConnected: Boolean get() = link != null
 
+    /** How to reach the server through iroh (server 1.5+), from GET /bridge or from pairing with a code. */
+    var bridgeInfo by mutableStateOf<BridgeInfo?>(null); private set
+    /** The local address that stands for Jade-Server inside the iroh tunnel (see BridgeModel). */
+    var bridgeUrl by mutableStateOf<String?>(null); private set
+
     private val json = Json { ignoreUnknownKeys = true }
 
     private var isDemo = false
@@ -60,11 +66,29 @@ class JadeServerModel(
             link = DemoServerTransport.link
             return
         }
+        secrets.read(BRIDGE_KEY)?.let { saved -> bridgeInfo = runCatching { json.decodeFromString(BridgeInfo.serializer(), saved) }.getOrNull() }
         val saved = secrets.read(KEY) ?: return
         link = runCatching { json.decodeFromString(JadeServerLink.serializer(), saved) }.getOrNull()
     }
 
-    val client: JadeServerClient? get() = link?.let { JadeServerClient(it, transport) }
+    /** Keeps how to reach the server through iroh. */
+    fun saveBridge(info: BridgeInfo) {
+        if (info == bridgeInfo) return
+        secrets.write(BRIDGE_KEY, json.encodeToString(BridgeInfo.serializer(), info))
+        bridgeInfo = info
+    }
+
+    /** Paired through iroh: every call goes through the bridge; null goes back to the saved address. */
+    fun useBridge(url: String?) { bridgeUrl = url }
+
+    /** At home, asks for the bridge (server 1.5+) so the next calls can go through iroh. */
+    suspend fun refreshBridge() {
+        if (isDemo || !isConnected || bridgeUrl != null) return
+        val info = try { perform { it.bridge() } } catch (e: CancellationException) { throw e } catch (_: Exception) { return }
+        if (info.isUsable) saveBridge(info)
+    }
+
+    val client: JadeServerClient? get() = link?.let { JadeServerClient(it.copy(baseUrl = bridgeUrl ?: it.baseUrl), transport) }
 
     /** Looks for Jade-Server on the same machine as Jellyfin (port 8484). */
     suspend fun discover() {
@@ -95,20 +119,26 @@ class JadeServerModel(
         connectTo(found.first)
     }
 
-    suspend fun connectTo(url: String) {
+    /** [url] is where to call now; [home] is the address to save (they differ only through the bridge). */
+    suspend fun connectTo(url: String, home: String? = null) {
         val session = jellyfinSession() ?: throw JadeServerError.Unauthorized
         val client = JadeServerClient(url, transport = transport)
         health = client.health()
-        val newLink = client.signIn(session.accessToken)
+        val signedIn = client.signIn(session.accessToken)
+        val newLink = signedIn.copy(baseUrl = home ?: signedIn.baseUrl)
         secrets.write(KEY, json.encodeToString(JadeServerLink.serializer(), newLink))
         link = newLink
         discovery = Discovery.Idle
         refreshSummary()
+        refreshBridge()
     }
 
     fun disconnect() {
         if (isDemo) return
         secrets.delete(KEY)
+        secrets.delete(BRIDGE_KEY)
+        bridgeInfo = null
+        bridgeUrl = null
         link = null
         health = null
         summary = RequestSummary()
@@ -159,7 +189,7 @@ class JadeServerModel(
             // Only a real refusal forgets the link. Any other error (away from home, server restarting)
             // is thrown as it is and the link stays.
             try {
-                connectTo(l.baseUrl)
+                connectTo(bridgeUrl ?: l.baseUrl, l.baseUrl)
             } catch (e: JadeServerError.Unauthorized) {
                 disconnect()
                 throw e
@@ -170,5 +200,6 @@ class JadeServerModel(
 
     private companion object {
         const val KEY = "jadeserver.link"
+        const val BRIDGE_KEY = "jadeserver.bridge"
     }
 }

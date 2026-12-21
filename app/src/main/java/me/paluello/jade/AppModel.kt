@@ -43,6 +43,11 @@ import me.paluello.jade.data.seedDemoLibrary
 import me.paluello.jade.downloads.DownloadManager
 import me.paluello.jade.player.PlayerModel
 import me.paluello.jade.server.JadeServerModel
+import me.paluello.jade.bridge.BridgeModel
+import me.paluello.jade.bridge.BridgeTunnel
+import me.paluello.jade.core.server.BridgeInfo
+import me.paluello.jade.core.server.JadeBridge
+import me.paluello.jade.core.server.JadeServerError
 import java.net.Inet4Address
 
 /** A page to open in the current tab, asked for from outside it (player, song menus). */
@@ -79,8 +84,24 @@ class AppModel(private val context: Context) {
     /** Full walk or only what changed; null while Jade is still asking Jellyfin which one is needed. */
     var syncKind by mutableStateOf<SyncKind?>(null)
         private set
+    /**
+     * The session in use: the saved one at home, or the same one with the bridge's local address away
+     * from home (see [checkRoute]). Everything that talks to Jellyfin reads this one.
+     */
     var session by mutableStateOf<JellyfinSession?>(null)
         private set
+    /** The saved session, with Jellyfin's real address. */
+    private var homeSession: JellyfinSession? = null
+    /** Jellyfin's address at home, for Impostazioni (the session may hold the bridge's local one). */
+    val homeServerAddress: String?
+        get() = homeSession?.let { runCatching { java.net.URI(it.baseUrl) }.getOrNull() }?.let { u ->
+            if (u.port > 0) "${u.host}:${u.port}" else u.host
+        }
+    /** The Jade-Server pairing guide: after the first sign-in, or opened from a jade://pair link. */
+    var showsServerSetup by mutableStateOf(false)
+    /** The guide opens at "Come si installa" (from a greyed-out page). */
+    var serverSetupInstall by mutableStateOf(false)
+    var pendingPairInvite by mutableStateOf<JadeBridge.PairInvite?>(null)
     /** Songs with lyrics on the device (shown in Account). */
     var lyricsCount by mutableStateOf(0)
         private set
@@ -100,6 +121,10 @@ class AppModel(private val context: Context) {
     val downloads = DownloadManager(context)
     /** The optional Jade-Server (album requests). The app works the same without it. */
     val jadeServer = JadeServerModel(secrets, transport) { session }
+    /** "Fuori casa": Jellyfin through Jade-Server's iroh bridge when home does not answer. */
+    val bridge = BridgeModel(scope) { customRelay }
+    private var routeJob: Job? = null
+    private var retryJob: Job? = null
 
     val library: Library? get() = (phase as? Phase.SignedIn)?.library
 
@@ -119,6 +144,8 @@ class AppModel(private val context: Context) {
         if (started) return
         started = true
         isDemo = demo
+        // iroh's DNS resolver reads Android's network settings through this (once, before any endpoint).
+        runCatching { computer.iroh.IrohAndroid.installAndroidContext(context.applicationContext) }
         watchNetwork()
         jadeServer.start(demo)
         player.onPlayFinished = { reportPlays() }
@@ -144,6 +171,7 @@ class AppModel(private val context: Context) {
                 val saved = loadSession()
                 if (saved != null) {
                     session = saved
+                    homeSession = saved
                     val library = openLibrary(saved)
                     phase = Phase.SignedIn(library)
                     configurePlayer()
@@ -153,6 +181,7 @@ class AppModel(private val context: Context) {
                     syncInBackground()
                     reportPlays()
                     jadeServer.connectIfFound()
+                    checkRoute()
                 } else {
                     phase = Phase.SignedOut
                 }
@@ -166,6 +195,7 @@ class AppModel(private val context: Context) {
     fun onForeground() {
         syncInBackground()
         reportPlays()
+        checkRoute()
     }
 
     private fun loadSession(): JellyfinSession? =
@@ -190,6 +220,8 @@ class AppModel(private val context: Context) {
                         reportPlays()
                         downloads.kick()
                     }
+                    // A new network (home Wi-Fi ⇄ mobile data): the way to Jellyfin may have changed.
+                    checkRoute()
                 }
             }
 
@@ -212,12 +244,17 @@ class AppModel(private val context: Context) {
         val newSession = client.authenticate(username, password)
         secrets.write(SESSION_KEY, json.encodeToString(JellyfinSession.serializer(), newSession))
         session = newSession
+        homeSession = newSession
         val library = openLibrary(newSession)
         phase = Phase.SignedIn(library)
         configurePlayer()
         downloads.start(library, newSession)
         syncInBackground()
-        scope.launch { jadeServer.connectIfFound() }
+        scope.launch {
+            jadeServer.connectIfFound()
+            // No Jade-Server yet: the guide offers to pair one (it can be skipped).
+            if (!jadeServer.isConnected) showsServerSetup = true else checkRoute()
+        }
     }
 
     /** Signs out at once (the login screen shows right away), then cleans up. */
@@ -229,7 +266,12 @@ class AppModel(private val context: Context) {
         val library = this.library
         secrets.delete(SESSION_KEY)
         jadeServer.disconnect()
+        routeJob?.cancel(); routeJob = null
+        retryJob?.cancel(); retryJob = null
+        jellyfinViaBridge = false
+        scope.launch { bridge.close() }
         session = null
+        homeSession = null
         serverUnreachable = false
         lyricsCache.clear()
         settings.prefs.edit().remove(LYRICS_CHANGES_KEY).apply()
@@ -502,6 +544,8 @@ class AppModel(private val context: Context) {
                 indexLyricsInBackground(library, client)
             } catch (e: JellyfinError.ServerUnreachable) {
                 serverUnreachable = true
+                // Home does not answer: maybe we're away, and Jade-Server's bridge can take us there.
+                scope.launch { checkRoute() }
             } catch (e: JellyfinError.InvalidCredentials) {
                 scope.launch { signOut() }
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -575,6 +619,178 @@ class AppModel(private val context: Context) {
             return minOf(1.0, (step + inStep) / me.paluello.jade.core.jellyfin.ItemKind.entries.size)
         }
 
+    // region Connection (home, away through Jade-Server, offline)
+
+    /** How Jellyfin is reached: directly when it answers (automatic), or always through Jade-Server. */
+    enum class JellyfinRoute(val raw: String) { AUTOMATIC("automatic"), BRIDGE("bridge") }
+
+    var jellyfinRoute by mutableStateOf(JellyfinRoute.entries.firstOrNull { it.raw == settings.prefs.getString(ROUTE_KEY, null) } ?: JellyfinRoute.AUTOMATIC)
+        private set
+
+    fun chooseRoute(route: JellyfinRoute) {
+        jellyfinRoute = route
+        settings.prefs.edit().putString(ROUTE_KEY, route.raw).apply()
+        checkRoute()
+    }
+
+    /** A relay of the person's own for iroh (Ascolta insieme and Jade-Server), or null for n0's public ones. */
+    var customRelay by mutableStateOf(settings.prefs.getString(RELAY_KEY, null)?.takeIf { it.isNotBlank() })
+        private set
+
+    fun setRelay(url: String?) {
+        customRelay = url?.trim()?.takeIf { it.isNotEmpty() }
+        settings.prefs.edit().putString(RELAY_KEY, customRelay ?: "").apply()
+    }
+
+    /** Jellyfin is reached through Jade-Server's bridge right now. */
+    var jellyfinViaBridge by mutableStateOf(false)
+        private set
+    /** A route check is running (the "Mi collego…" state). */
+    var isCheckingRoute by mutableStateOf(false)
+        private set
+
+    /** What Impostazioni shows at the top: one of seven states. */
+    sealed interface ConnectionState {
+        data object Home : ConnectionState
+        data class AwayDirect(val ms: Int) : ConnectionState
+        data class AwayRelay(val ms: Int) : ConnectionState
+        data object Connecting : ConnectionState
+        data object HomeUnreachable : ConnectionState
+        data object Offline : ConnectionState
+        data object HomeOnly : ConnectionState
+    }
+
+    val connection: ConnectionState
+        get() {
+            if (isDemo) return ConnectionState.Home
+            if (!hasNetwork) return ConnectionState.Offline
+            val paired = jadeServer.bridgeInfo != null
+            if (jellyfinViaBridge && !serverUnreachable) {
+                val path = bridge.path ?: return ConnectionState.Connecting
+                return if (path.isRelay) ConnectionState.AwayRelay(path.rttMs) else ConnectionState.AwayDirect(path.rttMs)
+            }
+            if (serverUnreachable) {
+                return if (isCheckingRoute || bridge.state == BridgeModel.State.Connecting) ConnectionState.Connecting
+                else if (paired) ConnectionState.HomeUnreachable else ConnectionState.Offline
+            }
+            if (isCheckingRoute && session == null) return ConnectionState.Connecting
+            return if (paired) ConnectionState.Home else ConnectionState.HomeOnly
+        }
+
+    /**
+     * Picks the way to Jellyfin and keeps the link to Jade-Server open. Runs at launch, when the network
+     * changes, when the app comes back and when a sync can't reach the server. Starts a sync when the way changes.
+     */
+    fun checkRoute() {
+        if (isDemo || routeJob != null || homeSession == null) return
+        isCheckingRoute = true
+        routeJob = scope.launch {
+            try { updateRoute() } finally {
+                routeJob = null
+                isCheckingRoute = false
+                scheduleRetryIfNeeded()
+            }
+        }
+    }
+
+    /** "Casa non risponde": tries again every minute while the app is open. */
+    private fun scheduleRetryIfNeeded() {
+        retryJob?.cancel()
+        if (!hasNetwork || !serverUnreachable) return
+        retryJob = scope.launch {
+            kotlinx.coroutines.delay(60_000)
+            serverUnreachable = false
+            syncInBackground()
+            checkRoute()
+        }
+    }
+
+    private suspend fun updateRoute() {
+        val home = homeSession ?: return
+        if (!hasNetwork) return
+        // Jade-Server: always through iroh once paired (the address of the NAS no longer matters).
+        val info = jadeServer.bridgeInfo
+        val serverHome = jadeServer.link?.baseUrl
+        if (info != null && serverHome != null) {
+            jadeServer.useBridge(if (bridge.open(info, home.baseUrl, serverHome)) bridge.serverUrl else null)
+        }
+        val viaBridge = when {
+            jellyfinRoute == JellyfinRoute.BRIDGE && bridge.isOpen -> true
+            answers(home.baseUrl) -> false
+            bridge.isOpen -> true
+            else -> return
+        }
+        val target = if (viaBridge) bridge.jellyfinUrl ?: home.baseUrl else home.baseUrl
+        if (session?.baseUrl == target && jellyfinViaBridge == viaBridge && !serverUnreachable) return
+        jellyfinViaBridge = viaBridge
+        val newSession = home.copy(baseUrl = target)
+        session = newSession
+        player.changeSession(newSession)
+        serverUnreachable = false
+        syncInBackground()
+        reportPlays()
+        jadeServer.refreshSummary()
+    }
+
+    /** Whether Jellyfin answers at its saved address within a few seconds. */
+    private suspend fun answers(baseUrl: String): Boolean = kotlinx.coroutines.withContext(Dispatchers.IO) {
+        try {
+            val connection = java.net.URL(baseUrl.trimEnd('/') + "/System/Info/Public").openConnection() as java.net.HttpURLConnection
+            connection.connectTimeout = 4_000
+            connection.readTimeout = 4_000
+            try { connection.responseCode == 200 } finally { connection.disconnect() }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    // endregion
+
+    // region Pairing Jade-Server
+
+    /** "Abbina": the Jade-Server found on the home network. Signs in, receives the bridge, then talks to it only through iroh. */
+    suspend fun pairJadeServer(url: String) {
+        jadeServer.connectTo(url)
+        routeJob?.cancel(); routeJob = null
+        updateRoute()
+    }
+
+    /** The QR or the pasted code from the server's /pair page: works from any network. */
+    suspend fun pairJadeServer(invite: JadeBridge.PairInvite) {
+        val home = homeSession ?: throw JadeServerError.Unauthorized
+        val token = BridgeTunnel.pair(invite, customRelay)
+        val info = BridgeInfo(status = "online", ticket = invite.ticket, token = token)
+        // There is no address to keep: a stand-in, as every call goes through iroh.
+        val serverHome = "http://jade-server.iroh"
+        if (!bridge.open(info, home.baseUrl, serverHome)) throw JadeServerError.Unreachable
+        val local = bridge.serverUrl ?: throw JadeServerError.Unreachable
+        jadeServer.saveBridge(info)
+        jadeServer.useBridge(local)
+        jadeServer.connectTo(local, serverHome)
+        routeJob?.cancel(); routeJob = null
+        updateRoute()
+    }
+
+    suspend fun unpairJadeServer() {
+        jadeServer.disconnect()
+        jadeServer.useBridge(null)
+        bridge.close()
+        jellyfinViaBridge = false
+        val home = homeSession
+        if (home != null && session != home) {
+            session = home
+            player.changeSession(home)
+        }
+        checkRoute()
+    }
+
+    fun openServerSetup(install: Boolean = false) {
+        serverSetupInstall = install
+        showsServerSetup = true
+    }
+
+    // endregion
+
     /** Copies the lyrics of the library onto the device, so the search looks inside them. */
     private fun indexLyricsInBackground(library: Library, client: JellyfinClient) {
         if (lyricsJob != null) return
@@ -594,6 +810,8 @@ class AppModel(private val context: Context) {
 
     companion object {
         private const val SESSION_KEY = "jellyfin.session"
+        private const val ROUTE_KEY = "jade.connection.route"
+        const val RELAY_KEY = "jam.relay"
         private const val LYRICS_CHANGES_KEY = "jadeserver.lyricsChangesUntil"
         private val json = Json { ignoreUnknownKeys = true }
     }
