@@ -1,13 +1,8 @@
 --------- beginning of main
-12-21 10:55:10.060   400   400 E BpTransactionCompletedListener: Failed to transact (-32)
-12-21 10:55:10.072  5433  5680 E WakeLock: DG:service ** IS FORCE-RELEASED ON TIMEOUT **
-12-21 10:55:10.183   829  6587 E RoleControllerServiceImpl: Default/fallback role holder package doesn't qualify for the role, package: com.google.android.gms.supervision, role: android.app.role.SYSTEM_SUPERVISION
-12-21 10:55:10.185   829  6587 E RoleControllerServiceImpl: Default/fallback role holder package doesn't qualify for the role, package: com.google.android.gms, role: android.app.role.SYSTEM_CALL_STREAMING
-12-21 10:55:10.243  5433  5513 E Pay     : [Migration operation] Active tapandpay account not found! [CONTEXT service_id=198 ]
-12-21 10:55:10.410  5433  5545 E WorkSourceUtil: Could not find package: com.google.android.gms.westworld
-12-21 10:55:11.234   829  6587 E RoleControllerServiceImpl: Default/fallback role holder package doesn't qualify for the role, package: com.google.android.gms.supervision, role: android.app.role.SYSTEM_SUPERVISION
-12-21 10:55:11.235   829  6587 E RoleControllerServiceImpl: Default/fallback role holder package doesn't qualify for the role, package: com.google.android.gms, role: android.app.role.SYSTEM_CALL_STREAMING
-12-21 10:55:12.462   520   546 E system_server: No package ID 7f found for resource ID 0x7f080107.
-12-21 10:55:12.462   520   546 E system_server: No package ID 7f found for resource ID 0x7f150560.
+12-21 20:54:15.911  1659  2228 E HwDetectorWithState: a: 3
+12-21 20:54:16.074   401   401 E BpTransactionCompletedListener: Failed to transact (-32)
 --------- beginning of system
-12-21 10:55:13.741   520  3442 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+12-21 20:54:19.770   521  3336 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+12-21 20:54:23.728  1659  2322 E HwDetectorWithState: a: 3
+12-21 20:54:23.971   401   401 E BpTransactionCompletedListener: Failed to transact (-32)
+12-21 20:54:27.605   521  3336 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
