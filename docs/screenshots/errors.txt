@@ -1,7 +1,23 @@
---------- beginning of system
-12-04 15:26:50.618   518  3267 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
 --------- beginning of main
-12-04 15:26:53.500   518   546 E system_server: No package ID 7f found for resource ID 0x7f080107.
-12-04 15:26:53.500   518   546 E system_server: No package ID 7f found for resource ID 0x7f150560.
-12-04 15:26:54.674   399   399 E BpTransactionCompletedListener: Failed to transact (-32)
-12-04 15:26:58.237   518  3267 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+12-21 10:13:56.278  1654  2444 E HwDetectorWithState: a: 3
+12-21 10:13:56.348   402   402 E BpTransactionCompletedListener: Failed to transact (-32)
+12-21 10:13:59.708  5633  5726 E constellation: [api_verify_phone_operation] Failed to generate Client Signature
+12-21 10:13:59.708  5633  5726 E constellation: acwp: Stored private key deleted
+12-21 10:13:59.708  5633  5726 E constellation: 	at acos.e(:com.google.android.gms@231818047@23.18.18 (190800-535401451):4)
+12-21 10:13:59.708  5633  5726 E constellation: 	at acos.d(:com.google.android.gms@231818047@23.18.18 (190800-535401451):1)
+12-21 10:13:59.708  5633  5726 E constellation: 	at acoa.c(:com.google.android.gms@231818047@23.18.18 (190800-535401451):22)
+12-21 10:13:59.708  5633  5726 E constellation: 	at acoa.f(:com.google.android.gms@231818047@23.18.18 (190800-535401451):12)
+12-21 10:13:59.708  5633  5726 E constellation: 	at avsy.eo(:com.google.android.gms@231818047@23.18.18 (190800-535401451):1)
+12-21 10:13:59.708  5633  5726 E constellation: 	at avtf.run(:com.google.android.gms@231818047@23.18.18 (190800-535401451):14)
+12-21 10:13:59.708  5633  5726 E constellation: 	at dfhf.run(:com.google.android.gms@231818047@23.18.18 (190800-535401451):2)
+12-21 10:13:59.708  5633  5726 E constellation: 	at aced.c(:com.google.android.gms@231818047@23.18.18 (190800-535401451):6)
+12-21 10:13:59.708  5633  5726 E constellation: 	at aced.run(:com.google.android.gms@231818047@23.18.18 (190800-535401451):7)
+12-21 10:13:59.708  5633  5726 E constellation: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-21 10:13:59.708  5633  5726 E constellation: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-21 10:13:59.708  5633  5726 E constellation: 	at acjn.run(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-21 10:13:59.708  5633  5726 E constellation: 	at java.lang.Thread.run(Thread.java:1012)
+--------- beginning of system
+12-21 10:14:00.117   521  3361 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+12-21 10:14:03.713  1654  2152 E HwDetectorWithState: a: 3
+12-21 10:14:03.864   402   402 E BpTransactionCompletedListener: Failed to transact (-32)
+12-21 10:14:07.564   521  3361 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
