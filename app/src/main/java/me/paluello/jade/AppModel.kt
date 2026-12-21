@@ -790,6 +790,15 @@ class AppModel(private val context: Context) {
         showsServerSetup = true
     }
 
+    /** A jade:// link opened from outside: pairs Jade-Server, or joins Ascolta insieme. */
+    fun openLink(text: String) {
+        JadeBridge.PairInvite.parse(text)?.let { invite ->
+            pendingPairInvite = invite
+            showsServerSetup = true
+            return
+        }
+    }
+
     // endregion
 
     /** Copies the lyrics of the library onto the device, so the search looks inside them. */

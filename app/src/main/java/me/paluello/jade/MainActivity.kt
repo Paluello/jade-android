@@ -1,6 +1,7 @@
 package me.paluello.jade
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
@@ -50,6 +51,18 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent { JadeTheme { RootView(demo) } }
+        if (savedInstanceState == null) handleLink(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleLink(intent)
+    }
+
+    /** jade://pair?… and jade://jam?…: opened from a QR, a message or the server's page. */
+    private fun handleLink(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_VIEW) return
+        intent.dataString?.let { JadeApp.model.openLink(it) }
     }
 
     override fun onStart() {

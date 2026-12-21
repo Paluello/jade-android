@@ -148,11 +148,26 @@ class DownloadManager(private val context: Context) {
         session = null
     }
 
+    private val prefs = context.getSharedPreferences("jade.settings", Context.MODE_PRIVATE)
+
+    /** "Scarica solo con Wi-Fi": downloads wait for a network that isn't mobile data. */
+    var wifiOnly: Boolean
+        get() = prefs.getBoolean(WIFI_ONLY_KEY, false)
+        set(value) {
+            prefs.edit().putBoolean(WIFI_ONLY_KEY, value).apply()
+            if (library != null) {
+                val request = OneTimeWorkRequestBuilder<DownloadWorker>()
+                    .setConstraints(Constraints.Builder().setRequiredNetworkType(if (value) NetworkType.UNMETERED else NetworkType.CONNECTED).build())
+                    .build()
+                WorkManager.getInstance(context).enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.REPLACE, request)
+            }
+        }
+
     /** Makes sure the download job runs if anything is queued. */
     fun kick() {
         if (library == null) return
         val request = OneTimeWorkRequestBuilder<DownloadWorker>()
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED).build())
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
     }
@@ -178,5 +193,6 @@ class DownloadManager(private val context: Context) {
 
     companion object {
         const val WORK_NAME = "jade.downloads"
+        const val WIFI_ONLY_KEY = "jade.downloads.wifiOnly"
     }
 }

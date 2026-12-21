@@ -11,10 +11,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -41,7 +41,8 @@ import me.paluello.jade.ui.login.LoginScreen
 import me.paluello.jade.ui.player.MiniPlayer
 import me.paluello.jade.ui.player.PlayerMode
 import me.paluello.jade.ui.player.PlayerScreen
-import me.paluello.jade.ui.screens.AccountScreen
+import me.paluello.jade.ui.settings.JadeServerSetup
+import me.paluello.jade.ui.settings.SettingsScreen
 import me.paluello.jade.ui.screens.HomeScreen
 import me.paluello.jade.ui.screens.LibraryHomeScreen
 import me.paluello.jade.ui.screens.SearchScreen
@@ -63,7 +64,13 @@ fun RootView(demo: DemoOptions) {
         when (val phase = model.phase) {
             AppModel.Phase.Starting -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             AppModel.Phase.SignedOut -> LoginScreen()
-            is AppModel.Phase.SignedIn -> key(phase.library) { RootTabs(demo) }
+            is AppModel.Phase.SignedIn -> {
+                key(phase.library) { RootTabs(demo) }
+                // "Hai un Jade-Server?": after the first sign-in, from Impostazioni or from a jade://pair link.
+                AnimatedVisibility(model.showsServerSetup, enter = slideInVertically { it }, exit = slideOutVertically { it }) {
+                    JadeServerSetup { model.showsServerSetup = false }
+                }
+            }
             is AppModel.Phase.Failed -> Box(Modifier.fillMaxSize().statusBarsPadding(), contentAlignment = Alignment.Center) {
                 EmptyState("Jade non riesce ad aprire la libreria", Icons.Filled.Warning, phase.message)
             }
@@ -71,7 +78,7 @@ fun RootView(demo: DemoOptions) {
     }
 }
 
-enum class AppTab(val title: String) { HOME("Home"), LIBRARY("Libreria"), SEARCH("Ricerca"), ACCOUNT("Account") }
+enum class AppTab(val title: String) { HOME("Home"), LIBRARY("Libreria"), SEARCH("Ricerca"), ACCOUNT("Impostazioni") }
 
 /** The four tabs, with the mini player above the tab bar. */
 @Composable
@@ -146,7 +153,7 @@ fun RootTabs(demo: DemoOptions) {
                                             AppTab.HOME -> Icons.Filled.Home
                                             AppTab.LIBRARY -> Icons.Filled.LibraryMusic
                                             AppTab.SEARCH -> Icons.Filled.Search
-                                            AppTab.ACCOUNT -> Icons.Filled.AccountCircle
+                                            AppTab.ACCOUNT -> Icons.Filled.Settings
                                         },
                                         null,
                                     )
@@ -172,7 +179,7 @@ fun RootTabs(demo: DemoOptions) {
                                     AppTab.HOME -> HomeScreen()
                                     AppTab.LIBRARY -> LibraryHomeScreen()
                                     AppTab.SEARCH -> SearchScreen()
-                                    AppTab.ACCOUNT -> AccountScreen()
+                                    AppTab.ACCOUNT -> SettingsScreen()
                                 }
                             }
                         } else {

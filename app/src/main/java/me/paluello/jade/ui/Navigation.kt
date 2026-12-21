@@ -30,6 +30,13 @@ sealed interface Route {
     data class CatalogArtistPage(val id: String, val name: String) : Route
     data class RequestPage(val id: Int) : Route
     data class MixPage(val mix: me.paluello.jade.ui.server.HomeMix) : Route
+    data object SettingsAccount : Route
+    data object SettingsConnection : Route
+    data object SettingsLibrary : Route
+    data object SettingsDownloads : Route
+    data object SettingsJadeServer : Route
+    data object SettingsJam : Route
+    data object SettingsAppearance : Route
 }
 
 /** One tab's stack of pages. Empty means the tab's own first screen. */
@@ -66,5 +73,12 @@ fun RouteScreen(route: Route) {
         is Route.CatalogArtistPage -> me.paluello.jade.ui.server.OnlineArtistScreen(route)
         is Route.RequestPage -> me.paluello.jade.ui.server.RequestDetailScreen(route.id)
         is Route.MixPage -> me.paluello.jade.ui.server.MixDetailScreen(route.mix)
+        Route.SettingsAccount -> me.paluello.jade.ui.settings.AccountPage()
+        Route.SettingsConnection -> me.paluello.jade.ui.settings.ConnectionPage()
+        Route.SettingsLibrary -> me.paluello.jade.ui.settings.LibraryPage()
+        Route.SettingsDownloads -> me.paluello.jade.ui.settings.DownloadsPage()
+        Route.SettingsJadeServer -> me.paluello.jade.ui.settings.JadeServerPage()
+        Route.SettingsJam -> me.paluello.jade.ui.jam.JamScreen()
+        Route.SettingsAppearance -> me.paluello.jade.ui.settings.AppearancePage()
     }
 }
