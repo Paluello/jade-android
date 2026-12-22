@@ -28,6 +28,7 @@ import java.util.concurrent.ConcurrentHashMap
  *
  * The database is the queue: what is asked for survives a relaunch. A WorkManager job brings the files down
  * with the app closed or the phone locked, waits for the network when it is gone, and picks up where it stopped.
+ * Away from home the songs come through Jade-Server's bridge, open in this same process (see [route]).
  */
 class DownloadManager(private val context: Context) {
     /** Download state per song ("queued", "done", "failed"), for badges and buttons. */
@@ -55,6 +56,8 @@ class DownloadManager(private val context: Context) {
 
     internal var library: Library? = null
         private set
+    /** Where to download from right now; null when Jellyfin can't be reached any way: the queue waits. */
+    @Volatile
     internal var session: JellyfinSession? = null
         private set
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -67,7 +70,8 @@ class DownloadManager(private val context: Context) {
     /** Called once signed in. */
     fun start(library: Library, session: JellyfinSession) {
         this.library = library
-        this.session = session
+        // Signed in from away: nothing to download from until the bridge is open (see `route`).
+        this.session = session.takeIf { !it.homeIsUnknown }
         observers.forEach { it.cancel() }
         observers = listOf(
             scope.launch {
@@ -81,6 +85,16 @@ class DownloadManager(private val context: Context) {
             scope.launch { library.dao.observeDownloadedFiles().collect { list -> files = list.associate { it.trackId to it.fileName } } },
         )
         kick()
+    }
+
+    /**
+     * The way to Jellyfin: the home session, or the one through Jade-Server's bridge. When it changes, what is
+     * coming down the old way starts again on the new one, without waiting for the job's next retry.
+     */
+    fun route(session: JellyfinSession?) {
+        if (library == null || this.session == session) return
+        this.session = session
+        restart()
     }
 
     /** The finished file of a song, or null. */
@@ -148,13 +162,32 @@ class DownloadManager(private val context: Context) {
         session = null
     }
 
+    private val prefs = context.getSharedPreferences("jade.settings", Context.MODE_PRIVATE)
+
+    /** "Scarica solo con Wi-Fi": downloads wait for a network that isn't mobile data. */
+    var wifiOnly: Boolean
+        get() = prefs.getBoolean(WIFI_ONLY_KEY, false)
+        set(value) {
+            prefs.edit().putBoolean(WIFI_ONLY_KEY, value).apply()
+            if (library != null) restart()
+        }
+
     /** Makes sure the download job runs if anything is queued. */
     fun kick() {
-        if (library == null) return
+        if (library != null) enqueue(ExistingWorkPolicy.APPEND_OR_REPLACE)
+    }
+
+    private fun restart() {
+        enqueue(ExistingWorkPolicy.REPLACE)
+        // The job being replaced may be waiting on the network: let go of its transfers.
+        calls.values.forEach { it.cancel() }
+    }
+
+    private fun enqueue(policy: ExistingWorkPolicy) {
         val request = OneTimeWorkRequestBuilder<DownloadWorker>()
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED).build())
             .build()
-        WorkManager.getInstance(context).enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+        WorkManager.getInstance(context).enqueueUniqueWork(WORK_NAME, policy, request)
     }
 
     private fun deleteFiles(names: List<String>) {
@@ -178,5 +211,6 @@ class DownloadManager(private val context: Context) {
 
     companion object {
         const val WORK_NAME = "jade.downloads"
+        const val WIFI_ONLY_KEY = "jade.downloads.wifiOnly"
     }
 }

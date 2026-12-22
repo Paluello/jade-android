@@ -25,7 +25,15 @@
             android:exported="true"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize"
-            android:theme="@style/Theme.Jade" />
+            android:theme="@style/Theme.Jade">
+            <!-- jade://pair (Jade-Server's /pair page) and jade://jam (an invite to Ascolta insieme). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="jade" />
+            </intent-filter>
+        </activity>
 
         <!-- Two launcher entries for the same activity: one per app icon. Only one is enabled at a time
              (Account › Icona, see AppIcons.kt). The yellow one is the default. -->
@@ -54,6 +62,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+
+        <!-- Ascolta insieme as a guest: the host's music, with the screen off. -->
+        <service
+            android:name=".jam.JamGuestService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </service>
 
         <service
             android:name=".player.PlaybackService"

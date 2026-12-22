@@ -11,11 +11,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -23,6 +24,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -41,7 +43,11 @@ import me.paluello.jade.ui.login.LoginScreen
 import me.paluello.jade.ui.player.MiniPlayer
 import me.paluello.jade.ui.player.PlayerMode
 import me.paluello.jade.ui.player.PlayerScreen
-import me.paluello.jade.ui.screens.AccountScreen
+import me.paluello.jade.jam.JamGuestModel
+import me.paluello.jade.ui.jam.JamGuestScreen
+import me.paluello.jade.ui.jam.JamJoinSheet
+import me.paluello.jade.ui.settings.JadeServerSetup
+import me.paluello.jade.ui.settings.SettingsScreen
 import me.paluello.jade.ui.screens.HomeScreen
 import me.paluello.jade.ui.screens.LibraryHomeScreen
 import me.paluello.jade.ui.screens.SearchScreen
@@ -55,6 +61,8 @@ data class DemoOptions(
     val playerMode: String? = null,
     /** online | requests | request | checkup: opens a Jade-Server page (screenshots, demo server). */
     val route: String? = null,
+    /** welcome|choice|server|pair|account|away: the first run, stopped at that step. */
+    val onboarding: String? = null,
 )
 
 @Composable
@@ -62,16 +70,30 @@ fun RootView(demo: DemoOptions) {
     Box(Modifier.fillMaxSize()) {
         when (val phase = model.phase) {
             AppModel.Phase.Starting -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            AppModel.Phase.SignedOut -> LoginScreen()
-            is AppModel.Phase.SignedIn -> key(phase.library) { RootTabs(demo) }
+            AppModel.Phase.SignedOut -> LoginScreen(demo.onboarding)
+            is AppModel.Phase.SignedIn -> {
+                key(phase.library) { RootTabs(demo) }
+                // "Hai un Jade-Server?": after the first sign-in, from Impostazioni or from a jade://pair link.
+                AnimatedVisibility(model.showsServerSetup, enter = slideInVertically { it }, exit = slideOutVertically { it }) {
+                    JadeServerSetup { model.showsServerSetup = false }
+                }
+            }
             is AppModel.Phase.Failed -> Box(Modifier.fillMaxSize().statusBarsPadding(), contentAlignment = Alignment.Center) {
                 EmptyState("Jade non riesce ad aprire la libreria", Icons.Filled.Warning, phase.message)
             }
         }
+        // Ascolta insieme: the invite sheet and the room as a guest, also before signing in to Jellyfin.
+        model.jamJoin?.let { request -> JamJoinSheet(request) { model.jamJoin = null } }
+        // Without an account there is no app around the room: it takes the whole screen. Signed in, the room
+        // lives in the usual mini player and player (RootTabs).
+        AnimatedVisibility(model.phase !is AppModel.Phase.SignedIn && model.jamGuest.status != JamGuestModel.Status.Idle, enter = slideInVertically { it }, exit = slideOutVertically { it }) {
+            BackHandler { model.jamGuest.dismiss() }
+            JamGuestScreen(close = null)
+        }
     }
 }
 
-enum class AppTab(val title: String) { HOME("Home"), LIBRARY("Libreria"), SEARCH("Ricerca"), ACCOUNT("Account") }
+enum class AppTab(val title: String) { HOME("Home"), LIBRARY("Libreria"), SEARCH("Ricerca"), ACCOUNT("Impostazioni") }
 
 /** The four tabs, with the mini player above the tab bar. */
 @Composable
@@ -126,6 +148,10 @@ fun RootTabs(demo: DemoOptions) {
         navigators.getValue(tab).push(page)
     }
 
+    // Joining a Jam opens the player.
+    val jam = model.jamGuest.status
+    LaunchedEffect(jam) { if (jam is JamGuestModel.Status.Connecting) showsPlayer = true }
+
     BackHandler(enabled = !showsPlayer && navigator.canPop) { navigator.pop() }
     BackHandler(enabled = !showsPlayer && !navigator.canPop && tab != AppTab.HOME) { tab = AppTab.HOME }
 
@@ -134,7 +160,7 @@ fun RootTabs(demo: DemoOptions) {
             containerColor = Color.Black,
             bottomBar = {
                 Column {
-                    if (model.player.current != null) MiniPlayer { showsPlayer = true }
+                    if (model.player.current != null || model.jamGuest.isActive) MiniPlayer { showsPlayer = true }
                     NavigationBar(containerColor = Color(0xFF0E0E0F)) {
                         AppTab.entries.forEach { t ->
                             NavigationBarItem(
@@ -146,7 +172,7 @@ fun RootTabs(demo: DemoOptions) {
                                             AppTab.HOME -> Icons.Filled.Home
                                             AppTab.LIBRARY -> Icons.Filled.LibraryMusic
                                             AppTab.SEARCH -> Icons.Filled.Search
-                                            AppTab.ACCOUNT -> Icons.Filled.AccountCircle
+                                            AppTab.ACCOUNT -> Icons.Filled.Settings
                                         },
                                         null,
                                     )
@@ -172,7 +198,7 @@ fun RootTabs(demo: DemoOptions) {
                                     AppTab.HOME -> HomeScreen()
                                     AppTab.LIBRARY -> LibraryHomeScreen()
                                     AppTab.SEARCH -> SearchScreen()
-                                    AppTab.ACCOUNT -> AccountScreen()
+                                    AppTab.ACCOUNT -> SettingsScreen()
                                 }
                             }
                         } else {
@@ -184,9 +210,11 @@ fun RootTabs(demo: DemoOptions) {
         }
 
         AnimatedVisibility(showsPlayer, enter = slideInVertically { it }, exit = slideOutVertically { it }) {
-            BackHandler { showsPlayer = false }
+            val closePlayer = { model.jamGuest.dismiss(); showsPlayer = false }
+            BackHandler { closePlayer() }
             CompositionLocalProvider(LocalNavigator provides navigator) {
-                PlayerScreen(
+                if (model.jamGuest.status != JamGuestModel.Status.Idle) JamGuestScreen(demo.playerMode == "queue", closePlayer)
+                else PlayerScreen(
                     initialMode = when (demo.playerMode) {
                         "queue" -> PlayerMode.QUEUE
                         "lyrics" -> PlayerMode.LYRICS
@@ -194,6 +222,25 @@ fun RootTabs(demo: DemoOptions) {
                     },
                 ) { showsPlayer = false }
             }
+        }
+
+        val ended = jam as? JamGuestModel.Status.Ended
+        if (ended != null && !showsPlayer) {
+            AlertDialog(
+                onDismissRequest = { model.jamGuest.dismiss() },
+                title = { Text("Jam finita") },
+                text = { Text(ended.reason) },
+                confirmButton = { TextButton(onClick = { model.jamGuest.dismiss() }) { Text("OK") } },
+            )
+        }
+        if (model.asksToLeaveJam) {
+            AlertDialog(
+                onDismissRequest = { model.asksToLeaveJam = false },
+                title = { Text("Sei in una Jam") },
+                text = { Text("Per ascoltare la tua musica esci prima dalla Jam. Per aggiungere brani alla coda di tutti usa il + nel lettore.") },
+                confirmButton = { TextButton(onClick = { model.asksToLeaveJam = false; model.jamGuest.leave() }) { Text("Esci dalla Jam", color = Danger) } },
+                dismissButton = { TextButton(onClick = { model.asksToLeaveJam = false }) { Text("Resta") } },
+            )
         }
     }
 }

@@ -52,12 +52,14 @@ import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.SpeakerGroup
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -99,11 +101,15 @@ import me.paluello.jade.ui.MenuItem
 import me.paluello.jade.ui.Secondary
 import me.paluello.jade.ui.TrackActionItems
 import me.paluello.jade.ui.TrackRow
+import me.paluello.jade.ui.jam.JamBadge
+import me.paluello.jade.ui.jam.JamMiniPlayer
+import me.paluello.jade.ui.jam.JamSymbol
 import me.paluello.jade.ui.model
 
 /** Above the tab bar. Tap opens the full player. */
 @Composable
 fun MiniPlayer(open: () -> Unit) {
+    if (model.jamGuest.isActive) { JamMiniPlayer(open); return }
     val player = model.player
     val scope = rememberCoroutineScope()
     val track = player.current
@@ -116,7 +122,12 @@ fun MiniPlayer(open: () -> Unit) {
         Artwork(player.currentAlbum?.id, player.currentAlbum?.imageTag, Modifier.size(40.dp), cornerRadius = 6.dp, pixelSize = 120)
         Column(Modifier.weight(1f)) {
             Text(track?.name ?: "Niente in riproduzione", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            track?.artistLine?.let { Text(it, fontSize = 12.sp, color = Secondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            track?.artistLine?.let {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    if (model.jamHost.isOpen) JamSymbol()
+                    Text(it, fontSize = 12.sp, color = Secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
         }
         IconButton(onClick = { player.togglePlayPause() }, enabled = track != null) {
             Icon(if (player.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (player.isPlaying) "Pausa" else "Riproduci")
@@ -138,6 +149,8 @@ enum class PlayerMode { SONG, QUEUE, LYRICS }
 fun PlayerScreen(initialMode: PlayerMode = PlayerMode.SONG, close: () -> Unit) {
     val player = model.player
     var mode by remember { mutableStateOf(initialMode) }
+    var showsJam by remember { mutableStateOf(false) }
+    val inJam = model.jamHost.isOpen
     fun toggle(target: PlayerMode) { mode = if (mode == target) PlayerMode.SONG else target }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -146,7 +159,10 @@ fun PlayerScreen(initialMode: PlayerMode = PlayerMode.SONG, close: () -> Unit) {
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.2f), Color.Black.copy(alpha = 0.6f)))))
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 28.dp).padding(bottom = 12.dp)) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                IconButton(onClick = close) { Icon(Icons.Filled.KeyboardArrowDown, "Chiudi", tint = Secondary) }
+                IconButton(onClick = close, modifier = Modifier.align(if (inJam) Alignment.CenterStart else Alignment.Center)) {
+                    Icon(Icons.Filled.KeyboardArrowDown, "Chiudi", tint = Secondary)
+                }
+                if (inJam) JamBadge(model.jamHost.guests.size + 1) { showsJam = true }
             }
             if (mode == PlayerMode.SONG) {
                 Spacer(Modifier.weight(1f))
@@ -175,6 +191,7 @@ fun PlayerScreen(initialMode: PlayerMode = PlayerMode.SONG, close: () -> Unit) {
             BottomBar(mode, ::toggle)
         }
     }
+    if (showsJam) me.paluello.jade.ui.jam.JamHostSheet { showsJam = false }
 }
 
 /** Tap the title for the song's menu: album, artist and the rest. */
@@ -183,20 +200,25 @@ private fun TitleMenu(compact: Boolean, modifier: Modifier) {
     val player = model.player
     var menu by remember { mutableStateOf(false) }
     val track = player.current
+    var showsJam by remember { mutableStateOf(false) }
     Box(modifier) {
-        Column(Modifier.fillMaxWidth().clickable(enabled = track != null) { menu = true }, verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp)) {
+        Column(Modifier.fillMaxWidth().clickable { menu = true }, verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp)) {
             Text(track?.name ?: "Niente in riproduzione", color = Color.White, fontWeight = FontWeight.Bold, fontSize = if (compact) 17.sp else 24.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(track?.artistLine ?: "", color = Color.White.copy(alpha = 0.6f), fontSize = if (compact) 15.sp else 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (track != null) {
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            if (track != null) {
                 if (track.albumId != null) MenuItem("Vai all'album", Icons.Filled.Album) { menu = false; model.openAlbum(track) }
                 MenuItem("Vai all'artista", Icons.Filled.Mic) { menu = false; model.openArtist(track) }
                 HorizontalDivider()
                 TrackActionItems(track, onDismiss = { menu = false }, showsNavigation = false)
+                HorizontalDivider()
             }
+            val host = model.jamHost
+            MenuItem(if (host.isOpen) "Ascolta insieme · ${host.guests.size}" else "Ascolta insieme", Icons.Filled.Groups) { menu = false; showsJam = true }
         }
     }
+    if (showsJam) me.paluello.jade.ui.jam.JamHostSheet { showsJam = false }
 }
 
 @Composable
@@ -317,7 +339,7 @@ private fun BottomBar(mode: PlayerMode, toggle: (PlayerMode) -> Unit) {
 }
 
 /** Android's own speaker and headphones picker (the AirPlay button on iPhone). */
-private fun showOutputSwitcher(context: Context) {
+internal fun showOutputSwitcher(context: Context) {
     if (Build.VERSION.SDK_INT >= 34) {
         if (MediaRouter2.getInstance(context).showSystemOutputSwitcher()) return
     }
@@ -327,7 +349,7 @@ private fun showOutputSwitcher(context: Context) {
 }
 
 @Composable
-private fun ModeButton(active: Boolean, icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+internal fun ModeButton(active: Boolean, icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
     IconButton(onClick = onClick, modifier = Modifier.size(44.dp).clip(CircleShape).background(if (active) Jade else Color.Transparent)) {
         Icon(icon, label, tint = if (active) Color.Black else Jade)
     }
@@ -411,11 +433,30 @@ private fun LyricsContent() {
     val player = model.player
     var lyrics by remember { mutableStateOf<Lyrics?>(null) }
     var loading by remember { mutableStateOf(true) }
+    // Jade-Server's opinion on these lyrics: a warning shows when they are probably another song's.
+    var report by remember { mutableStateOf<me.paluello.jade.core.server.LyricsReport?>(null) }
     val currentId = player.current?.id
     LaunchedEffect(currentId) {
         loading = true
+        report = null
         lyrics = model.lyrics(player.current)
         loading = false
+        if (lyrics != null && currentId != null && model.jadeServer.isConnected && !model.isOffline) {
+            report = runCatching { model.jadeServer.lyricsReport(currentId) }.getOrNull()
+        }
+    }
+    // Lyrics opened and closed within a few seconds: Jade-Server is told, without asking the person. On its own
+    // it means nothing; from two people, or on three days, the server checks the song again.
+    val shownId = if (lyrics != null) currentId else null
+    androidx.compose.runtime.DisposableEffect(shownId) {
+        val shownAt = System.currentTimeMillis()
+        onDispose {
+            if (shownId != null && System.currentTimeMillis() - shownAt < QUICK_CLOSE_MS &&
+                model.jadeServer.isConnected && !model.isOffline && !model.isDemo) {
+                val server = model.jadeServer
+                model.scope.launch { runCatching { server.sendLyricsSignal(shownId) } }
+            }
+        }
     }
     val l = lyrics
     when {
@@ -427,6 +468,8 @@ private fun LyricsContent() {
             LaunchedEffect(active) {
                 if (active != null) state.animateScrollToItem(active, scrollOffset = -(state.layoutInfo.viewportSize.height * 0.3f).toInt())
             }
+            Column(Modifier.fillMaxSize()) {
+            report?.takeIf { it.isDoubtful }?.let { DoubtfulLyricsNote(it.explanation) }
             LazyColumn(state = state, modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(22.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 40.dp)) {
                 itemsIndexed(l.lines) { index, line ->
                     val alpha = when {
@@ -445,6 +488,26 @@ private fun LyricsContent() {
                     )
                 }
             }
+            }
+        }
+    }
+}
+
+/** Lyrics closed sooner than this count as a hint that they may be wrong (the server needs several). */
+private const val QUICK_CLOSE_MS = 4_000L
+
+/** A small warning above lyrics that Jade-Server thinks belong to another song or version. */
+@Composable
+private fun DoubtfulLyricsNote(text: String) {
+    Row(
+        Modifier.fillMaxWidth().padding(top = 12.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+            .background(Color.White.copy(alpha = 0.1f)).padding(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(Icons.Filled.Warning, null, tint = Jade)
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("Forse non è il testo giusto", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            Text(text, color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
         }
     }
 }

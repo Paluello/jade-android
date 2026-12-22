@@ -14,6 +14,9 @@ shot() {
   adb exec-out screencap -p > "$OUT/$name.png"
 }
 shot home
+for step in welcome choice server pair account away; do
+  shot "onboarding-$step" --es demoOnboarding "$step"
+done
 shot libreria --es demoTab library
 shot ricerca --es demoTab search
 shot account --es demoTab account
@@ -27,5 +30,10 @@ shot richieste --es demoRoute requests
 shot richiesta --es demoRoute request
 shot controllo --es demoRoute checkup
 shot mix --es demoRoute mix
+shot jam-ospita --es demoJam host
+shot jam-ospita-player --es demoJam host --ez demoPlayer true
+shot jam-ospite --es demoJam guest
+shot jam-ospite-player --es demoJam guest --ez demoPlayer true
+shot jam-ospite-coda --es demoJam guest --ez demoPlayer true --es demoPlayerMode queue
 adb logcat -d -t 400 '*:E' > "$OUT/errors.txt" || true
 ls -la "$OUT"

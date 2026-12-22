@@ -161,6 +161,10 @@ class JadeServerClient(
 
     suspend fun requests(): List<AlbumRequest> = get<RequestList>("requests").requests
     suspend fun request(id: Int): AlbumRequest = get("requests/$id")
+    /** Whether Soulseek, Jellyfin and the disk work. Older servers (before 1.3) answer 404. */
+    suspend fun status(): ServerStatus = get("status")
+    /** How to reach the server through iroh from outside home (Jade-Server 1.5+). */
+    suspend fun bridge(): BridgeInfo = get("bridge")
     suspend fun summary(): RequestSummary = get("requests/summary")
     suspend fun approve(id: Int): AlbumRequest = post("requests/$id/approve")
 
@@ -273,6 +277,16 @@ class JadeServerClient(
     // endregion
 
     suspend fun playsSummary(): PlaysSummary = get("plays/summary")
+
+    // Lyrics (server 1.4 and later; older servers answer 404)
+    suspend fun lyricsReport(trackId: String): LyricsReport = get("lyrics/tracks/$trackId")
+
+    /** Songs whose lyrics the server changed after `since` (the `until` of the previous answer; null the first time). */
+    suspend fun lyricsChanges(since: String?): LyricsChanges = get("lyrics/changes", since?.let { listOf("since" to it) } ?: emptyList())
+
+    /** Tells the server, without the person doing anything, that a song's lyrics were opened and closed at once. */
+    suspend fun sendLyricsSignal(trackId: String, kind: String = "closed_quickly"): Boolean =
+        post<SignalRecorded>("lyrics/signals", buildJsonObject { put("trackId", trackId); put("kind", kind) }).recorded
 
     // endregion
 

@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import me.paluello.jade.JadeApp
 import me.paluello.jade.R
@@ -38,9 +39,10 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
     override suspend fun doWork(): Result {
         val manager = JadeApp.model.downloads
         val library = manager.library ?: return Result.success()
-        val session = manager.session ?: return Result.success()
         var announced = false
         while (true) {
+            // Read again at every turn: the way to Jellyfin may have changed (home, or through Jade-Server).
+            val session = manager.session ?: return Result.success()
             val pending = library.dao.pendingDownloads()
             if (pending.isEmpty()) return Result.success()
             if (!announced) {
@@ -81,6 +83,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
                             var written = 0L
                             var lastReport = 0L
                             while (true) {
+                                ensureActive()
                                 val read = input.read(buffer)
                                 if (read < 0) break
                                 out.write(buffer, 0, read)

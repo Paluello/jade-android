@@ -76,6 +76,8 @@ data class PublicServerInfo(
     @SerialName("ServerName") val serverName: String = "",
     @SerialName("Version") val version: String = "",
     @SerialName("Id") val id: String = "",
+    /** The address Jellyfin thinks it has on its own network. Can be an inner Docker address: check it answers. */
+    @SerialName("LocalAddress") val localAddress: String? = null,
 )
 
 /** A signed-in Jellyfin user on one server. Stored encrypted by the app. */
@@ -86,7 +88,18 @@ data class JellyfinSession(
     val userId: String,
     val userName: String,
     val accessToken: String,
-)
+) {
+    /** Signed in through the bridge, and Jellyfin's home address is not known yet. */
+    val homeIsUnknown: Boolean get() = baseUrl == AWAY_STAND_IN
+
+    companion object {
+        /**
+         * Where a session set up from away (through Jade-Server's iroh bridge) says Jellyfin is, until Jade
+         * finds its real address on the home network. Never answers: the route goes through the bridge.
+         */
+        const val AWAY_STAND_IN = "http://jellyfin.iroh"
+    }
+}
 
 /** Who is calling: sent to Jellyfin in every `Authorization` header. */
 data class ClientIdentity(val deviceName: String, val deviceId: String, val appVersion: String)
@@ -101,6 +114,8 @@ sealed class JellyfinError(message: String) : Exception(message) {
     object InvalidCredentials : JellyfinError("invalid credentials")
     class Http(val code: Int) : JellyfinError("http $code")
     object Decoding : JellyfinError("decoding")
+    /** A Jellyfin answered, but it is not the server the person signed in to. */
+    object OtherServer : JellyfinError("other server")
 
     /** Message shown to the person, in Italian. */
     val italian: String
@@ -112,6 +127,7 @@ sealed class JellyfinError(message: String) : Exception(message) {
             InvalidCredentials -> "Nome utente o password non corretti."
             is Http -> "Il server ha risposto con un errore ($code)."
             Decoding -> "Il server ha risposto in un formato inatteso."
+            OtherServer -> "A quell'indirizzo c'è un altro server Jellyfin, non il tuo."
         }
 }
 

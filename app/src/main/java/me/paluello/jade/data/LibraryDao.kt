@@ -35,6 +35,9 @@ interface LibraryDao {
     @Query("SELECT COUNT(*) FROM album")
     suspend fun albumCount(): Int
 
+    @Query("SELECT COUNT(*) FROM track")
+    suspend fun trackCount(): Int
+
     @Query("SELECT * FROM album WHERE id = :id")
     suspend fun album(id: String): Album?
 
@@ -137,6 +140,23 @@ interface LibraryDao {
 
     @Query("SELECT * FROM playlist WHERE name LIKE :pattern ORDER BY sortName LIMIT :limit")
     suspend fun searchPlaylists(pattern: String, limit: Int): List<Playlist>
+
+    // Ascolta insieme: what a guest finds in the host's library (same order as on iPhone).
+
+    @Query("SELECT * FROM album ORDER BY dateCreated DESC LIMIT :limit")
+    suspend fun recentAlbums(limit: Int): List<Album>
+
+    @Query(
+        """SELECT * FROM album WHERE name LIKE :pattern OR albumArtistName LIKE :pattern
+        ORDER BY (name LIKE :pattern) DESC, albumArtistName, year DESC, sortName LIMIT :limit""",
+    )
+    suspend fun roomAlbums(pattern: String, limit: Int): List<Album>
+
+    @Query(
+        """SELECT * FROM track WHERE name LIKE :pattern OR artistNames LIKE :pattern OR albumArtistName LIKE :pattern
+        ORDER BY (name LIKE :pattern) DESC, playCount DESC, name LIMIT :limit""",
+    )
+    suspend fun roomTracks(pattern: String, limit: Int): List<Track>
 
     @Query(
         """SELECT track.*, lyric.lines AS lyricLines FROM track JOIN lyric ON lyric.trackId = track.id
@@ -272,6 +292,12 @@ interface LibraryDao {
 
     @Query("SELECT * FROM lyric WHERE trackId = :id")
     suspend fun lyric(id: String): Lyric?
+
+    @Query("DELETE FROM lyric WHERE trackId IN (:ids)")
+    suspend fun deleteLyrics(ids: List<String>)
+
+    @Query("UPDATE track SET hasLyrics = NULL WHERE id IN (:ids)")
+    suspend fun clearHasLyrics(ids: List<String>)
 
     /** Songs worth asking Jellyfin for lyrics: never asked (unless it says there are none), or empty and old. */
     @Query(

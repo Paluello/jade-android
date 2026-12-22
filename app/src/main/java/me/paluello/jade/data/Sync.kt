@@ -65,13 +65,17 @@ class LibrarySync(
 
     /**
      * Like [recommendedKind], but a delta becomes a full sync when Jellyfin has a different number of
-     * albums than the device: a delta trusts Jellyfin's "last saved" dates, and some servers miss new albums.
+     * albums or songs than the device: a delta trusts Jellyfin's "last saved" dates, and some servers miss
+     * new items. Songs too, because an album saved while Jellyfin was still scanning its folder arrives
+     * without its songs (and with the folder's name), and the album count alone then looks right.
      */
     suspend fun checkedKind(): SyncKind {
         val kind = recommendedKind()
         if (kind != SyncKind.DELTA) return kind
-        val remote = source.page(ItemKind.ALBUM, 0, 1, null).totalRecordCount
-        return if (remote == dao.albumCount()) SyncKind.DELTA else SyncKind.FULL
+        val albums = source.page(ItemKind.ALBUM, 0, 1, null).totalRecordCount
+        if (albums != dao.albumCount()) return SyncKind.FULL
+        val tracks = source.page(ItemKind.TRACK, 0, 1, null).totalRecordCount
+        return if (tracks == dao.trackCount()) SyncKind.DELTA else SyncKind.FULL
     }
 
     suspend fun run(requested: SyncKind) {

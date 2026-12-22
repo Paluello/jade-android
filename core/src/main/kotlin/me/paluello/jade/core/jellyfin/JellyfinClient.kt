@@ -219,6 +219,10 @@ object JellyfinUrls {
     fun download(session: JellyfinSession, itemId: String): String =
         buildUrl(session.baseUrl, "Items/$itemId/Download", listOf("api_key" to session.accessToken))
 
+    /** The file as it is, with byte ranges: what Ascolta insieme sends to the guests. */
+    fun staticAudio(session: JellyfinSession, itemId: String): String =
+        buildUrl(session.baseUrl, "Audio/$itemId/stream", listOf("static" to "true", "api_key" to session.accessToken))
+
     fun userImage(session: JellyfinSession, maxWidth: Int): String =
         buildUrl(session.baseUrl, "Users/${session.userId}/Images/Primary", listOf("maxWidth" to maxWidth.toString(), "quality" to "90"))
 
