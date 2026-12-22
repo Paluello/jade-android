@@ -101,11 +101,15 @@ import me.paluello.jade.ui.MenuItem
 import me.paluello.jade.ui.Secondary
 import me.paluello.jade.ui.TrackActionItems
 import me.paluello.jade.ui.TrackRow
+import me.paluello.jade.ui.jam.JamBadge
+import me.paluello.jade.ui.jam.JamMiniPlayer
+import me.paluello.jade.ui.jam.JamSymbol
 import me.paluello.jade.ui.model
 
 /** Above the tab bar. Tap opens the full player. */
 @Composable
 fun MiniPlayer(open: () -> Unit) {
+    if (model.jamGuest.isActive) { JamMiniPlayer(open); return }
     val player = model.player
     val scope = rememberCoroutineScope()
     val track = player.current
@@ -118,7 +122,12 @@ fun MiniPlayer(open: () -> Unit) {
         Artwork(player.currentAlbum?.id, player.currentAlbum?.imageTag, Modifier.size(40.dp), cornerRadius = 6.dp, pixelSize = 120)
         Column(Modifier.weight(1f)) {
             Text(track?.name ?: "Niente in riproduzione", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            track?.artistLine?.let { Text(it, fontSize = 12.sp, color = Secondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            track?.artistLine?.let {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    if (model.jamHost.isOpen) JamSymbol()
+                    Text(it, fontSize = 12.sp, color = Secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
         }
         IconButton(onClick = { player.togglePlayPause() }, enabled = track != null) {
             Icon(if (player.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (player.isPlaying) "Pausa" else "Riproduci")
@@ -140,6 +149,8 @@ enum class PlayerMode { SONG, QUEUE, LYRICS }
 fun PlayerScreen(initialMode: PlayerMode = PlayerMode.SONG, close: () -> Unit) {
     val player = model.player
     var mode by remember { mutableStateOf(initialMode) }
+    var showsJam by remember { mutableStateOf(false) }
+    val inJam = model.jamHost.isOpen
     fun toggle(target: PlayerMode) { mode = if (mode == target) PlayerMode.SONG else target }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -148,7 +159,10 @@ fun PlayerScreen(initialMode: PlayerMode = PlayerMode.SONG, close: () -> Unit) {
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.2f), Color.Black.copy(alpha = 0.6f)))))
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 28.dp).padding(bottom = 12.dp)) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                IconButton(onClick = close) { Icon(Icons.Filled.KeyboardArrowDown, "Chiudi", tint = Secondary) }
+                IconButton(onClick = close, modifier = Modifier.align(if (inJam) Alignment.CenterStart else Alignment.Center)) {
+                    Icon(Icons.Filled.KeyboardArrowDown, "Chiudi", tint = Secondary)
+                }
+                if (inJam) JamBadge(model.jamHost.guests.size + 1) { showsJam = true }
             }
             if (mode == PlayerMode.SONG) {
                 Spacer(Modifier.weight(1f))
@@ -177,6 +191,7 @@ fun PlayerScreen(initialMode: PlayerMode = PlayerMode.SONG, close: () -> Unit) {
             BottomBar(mode, ::toggle)
         }
     }
+    if (showsJam) me.paluello.jade.ui.jam.JamHostSheet { showsJam = false }
 }
 
 /** Tap the title for the song's menu: album, artist and the rest. */
@@ -324,7 +339,7 @@ private fun BottomBar(mode: PlayerMode, toggle: (PlayerMode) -> Unit) {
 }
 
 /** Android's own speaker and headphones picker (the AirPlay button on iPhone). */
-private fun showOutputSwitcher(context: Context) {
+internal fun showOutputSwitcher(context: Context) {
     if (Build.VERSION.SDK_INT >= 34) {
         if (MediaRouter2.getInstance(context).showSystemOutputSwitcher()) return
     }
@@ -334,7 +349,7 @@ private fun showOutputSwitcher(context: Context) {
 }
 
 @Composable
-private fun ModeButton(active: Boolean, icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+internal fun ModeButton(active: Boolean, icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
     IconButton(onClick = onClick, modifier = Modifier.size(44.dp).clip(CircleShape).background(if (active) Jade else Color.Transparent)) {
         Icon(icon, label, tint = if (active) Color.Black else Jade)
     }

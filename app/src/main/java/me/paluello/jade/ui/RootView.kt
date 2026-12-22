@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -23,6 +24,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -82,8 +84,11 @@ fun RootView(demo: DemoOptions) {
         }
         // Ascolta insieme: the invite sheet and the room as a guest, also before signing in to Jellyfin.
         model.jamJoin?.let { request -> JamJoinSheet(request) { model.jamJoin = null } }
-        AnimatedVisibility(model.jamGuest.status != JamGuestModel.Status.Idle, enter = slideInVertically { it }, exit = slideOutVertically { it }) {
-            JamGuestScreen()
+        // Without an account there is no app around the room: it takes the whole screen. Signed in, the room
+        // lives in the usual mini player and player (RootTabs).
+        AnimatedVisibility(model.phase !is AppModel.Phase.SignedIn && model.jamGuest.status != JamGuestModel.Status.Idle, enter = slideInVertically { it }, exit = slideOutVertically { it }) {
+            BackHandler { model.jamGuest.dismiss() }
+            JamGuestScreen(close = null)
         }
     }
 }
@@ -143,6 +148,10 @@ fun RootTabs(demo: DemoOptions) {
         navigators.getValue(tab).push(page)
     }
 
+    // Joining a Jam opens the player.
+    val jam = model.jamGuest.status
+    LaunchedEffect(jam) { if (jam is JamGuestModel.Status.Connecting) showsPlayer = true }
+
     BackHandler(enabled = !showsPlayer && navigator.canPop) { navigator.pop() }
     BackHandler(enabled = !showsPlayer && !navigator.canPop && tab != AppTab.HOME) { tab = AppTab.HOME }
 
@@ -151,7 +160,7 @@ fun RootTabs(demo: DemoOptions) {
             containerColor = Color.Black,
             bottomBar = {
                 Column {
-                    if (model.player.current != null) MiniPlayer { showsPlayer = true }
+                    if (model.player.current != null || model.jamGuest.isActive) MiniPlayer { showsPlayer = true }
                     NavigationBar(containerColor = Color(0xFF0E0E0F)) {
                         AppTab.entries.forEach { t ->
                             NavigationBarItem(
@@ -201,9 +210,11 @@ fun RootTabs(demo: DemoOptions) {
         }
 
         AnimatedVisibility(showsPlayer, enter = slideInVertically { it }, exit = slideOutVertically { it }) {
-            BackHandler { showsPlayer = false }
+            val closePlayer = { model.jamGuest.dismiss(); showsPlayer = false }
+            BackHandler { closePlayer() }
             CompositionLocalProvider(LocalNavigator provides navigator) {
-                PlayerScreen(
+                if (model.jamGuest.status != JamGuestModel.Status.Idle) JamGuestScreen(demo.playerMode == "queue", closePlayer)
+                else PlayerScreen(
                     initialMode = when (demo.playerMode) {
                         "queue" -> PlayerMode.QUEUE
                         "lyrics" -> PlayerMode.LYRICS
@@ -211,6 +222,25 @@ fun RootTabs(demo: DemoOptions) {
                     },
                 ) { showsPlayer = false }
             }
+        }
+
+        val ended = jam as? JamGuestModel.Status.Ended
+        if (ended != null && !showsPlayer) {
+            AlertDialog(
+                onDismissRequest = { model.jamGuest.dismiss() },
+                title = { Text("Jam finita") },
+                text = { Text(ended.reason) },
+                confirmButton = { TextButton(onClick = { model.jamGuest.dismiss() }) { Text("OK") } },
+            )
+        }
+        if (model.asksToLeaveJam) {
+            AlertDialog(
+                onDismissRequest = { model.asksToLeaveJam = false },
+                title = { Text("Sei in una Jam") },
+                text = { Text("Per ascoltare la tua musica esci prima dalla Jam. Per aggiungere brani alla coda di tutti usa il + nel lettore.") },
+                confirmButton = { TextButton(onClick = { model.asksToLeaveJam = false; model.jamGuest.leave() }) { Text("Esci dalla Jam", color = Danger) } },
+                dismissButton = { TextButton(onClick = { model.asksToLeaveJam = false }) { Text("Resta") } },
+            )
         }
     }
 }

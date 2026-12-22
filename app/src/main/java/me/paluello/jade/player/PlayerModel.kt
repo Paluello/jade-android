@@ -88,6 +88,20 @@ class PlayerModel(private val context: Context, private val settings: Settings) 
     var playbackError by mutableStateOf<String?>(null)
         private set
 
+    /** The song should be playing but nothing has moved for a couple of seconds (slow or broken stream). */
+    var isStalled by mutableStateOf(false)
+        private set
+    // The point last seen, how many looks (two a second) it has stood still, and how much was loaded.
+    private var watchedPosition = -1L
+    private var watchedBuffer = -1L
+    private var stillLooks = 0
+    private var quietLooks = 0
+    private var reopenings = 0
+    private var reopenPosition = 0L
+
+    /** As a guest in a Jam, this player's notification must not start its own music over the room's. */
+    var isBlocked: () -> Boolean = { false }
+
     /** "Avanti" works at the end of the queue when repeating it. */
     val canGoNext: Boolean get() = hasNext || (repeatMode == RepeatMode.ALL && queue.isNotEmpty())
 
@@ -140,12 +154,16 @@ class PlayerModel(private val context: Context, private val settings: Settings) 
 
             override fun hasNextMediaItem(): Boolean = canGoNext
             override fun hasPreviousMediaItem(): Boolean = true
-            override fun seekToNext() { scope.launch { next() } }
-            override fun seekToNextMediaItem() { scope.launch { next() } }
-            override fun seekToPrevious() { scope.launch { previous() } }
-            override fun seekToPreviousMediaItem() { scope.launch { previous() } }
-            override fun play() { scope.launch { resume() } }
+            override fun seekToNext() { fromOutside { next() } }
+            override fun seekToNextMediaItem() { fromOutside { next() } }
+            override fun seekToPrevious() { fromOutside { previous() } }
+            override fun seekToPreviousMediaItem() { fromOutside { previous() } }
+            override fun play() { fromOutside { resume() } }
         }
+    }
+
+    private fun fromOutside(action: () -> Unit) {
+        scope.launch { if (!isBlocked()) action() }
     }
 
     private val listener = object : Player.Listener {
@@ -177,6 +195,7 @@ class PlayerModel(private val context: Context, private val settings: Settings) 
         }
 
         override fun onPlayerError(error: PlaybackException) {
+            if (exo.playWhenReady && reopen()) return
             playbackError = if (isLocal) "Il file scaricato non si apre." else "Non riesco a riprodurre questo brano."
             isPlaying = false
         }
@@ -207,6 +226,7 @@ class PlayerModel(private val context: Context, private val settings: Settings) 
             .setUri(Uri.parse(JellyfinUrls.audioStream(newSession, deviceId, track.id)))
             .setMediaMetadata(item.mediaMetadata.buildUpon().setArtworkUri(artwork).build())
             .build()
+        resetWatch()
         exo.setMediaItem(updated, position)
         exo.prepare()
         if (playing) exo.play()
@@ -338,6 +358,10 @@ class PlayerModel(private val context: Context, private val settings: Settings) 
 
     private fun resume() {
         val track = current ?: return
+        // Nothing loaded: "play" alone would show the song as playing, in silence.
+        if (exo.currentMediaItem == null && session != null) { loadCurrent(autoplay = true); return }
+        resetWatch()
+        playbackError = null
         // Playing again a song that had ended (end of the queue) is a new play.
         if (playRow == null) beginPlay(track)
         if (exo.playbackState == Player.STATE_IDLE) exo.prepare()
@@ -389,6 +413,7 @@ class PlayerModel(private val context: Context, private val settings: Settings) 
         // Moving to another song closes the play of the one before (a skip if it lasted under 30 seconds).
         endPlay(endedByUser = true)
         playbackError = null
+        resetWatch()
         currentTime = 0.0
         duration = track.durationSeconds ?: 0.0
         val wanted = track.id
@@ -439,6 +464,58 @@ class PlayerModel(private val context: Context, private val settings: Settings) 
         }
     }
 
+    private fun resetWatch() {
+        reopenings = 0
+        stillLooks = 0
+        quietLooks = 0
+        watchedPosition = -1
+        watchedBuffer = -1
+        isStalled = false
+    }
+
+    /**
+     * Whether the song is really going on. "Buffering" is both a slow network and a stream that will never
+     * start, and the button shows "playing" in silence. After ten seconds with nothing arriving the song is
+     * opened again as the original file, the same one guests of a Jam receive.
+     */
+    private fun watch() {
+        if (exo.currentMediaItem == null) return
+        val position = exo.currentPosition
+        val buffer = exo.bufferedPosition
+        if (position != watchedPosition) {
+            stillLooks = 0
+            quietLooks = 0
+            if (isStalled) { isStalled = false; playbackError = null }
+        } else {
+            stillLooks += 1
+            quietLooks = if (buffer > watchedBuffer) 0 else quietLooks + 1
+            if (stillLooks >= 4) isStalled = true
+        }
+        watchedPosition = position
+        watchedBuffer = buffer
+        if (quietLooks >= 20) {
+            quietLooks = 0
+            watchedBuffer = -1
+            if (!reopen()) playbackError = "La musica non arriva: controlla la connessione."
+        }
+    }
+
+    /** Tries the song again from where it was. False when it has been tried enough. */
+    private fun reopen(): Boolean {
+        val track = current ?: return false
+        val s = session ?: return false
+        val item = exo.currentMediaItem ?: return false
+        if (reopenings >= 2) return false
+        // Opening the song again takes the time back for a moment: the point is kept from the first try.
+        if (reopenings == 0) reopenPosition = exo.currentPosition
+        reopenings += 1
+        isLocal = false
+        exo.setMediaItem(item.buildUpon().setUri(Uri.parse(JellyfinUrls.staticAudio(s, track.id))).setMimeType(null).build(), reopenPosition)
+        exo.prepare()
+        exo.play()
+        return true
+    }
+
     private fun updateTicker() {
         if (isPlaying && ticker?.isActive != true) {
             ticker = scope.launch {
@@ -448,6 +525,7 @@ class PlayerModel(private val context: Context, private val settings: Settings) 
                     countListening(time)
                     val d = exo.duration
                     if (d != C.TIME_UNSET && d > 0) duration = d / 1000.0
+                    watch()
                     delay(500)
                 }
             }

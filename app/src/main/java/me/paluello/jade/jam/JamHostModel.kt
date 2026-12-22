@@ -91,6 +91,12 @@ class JamHostModel(private val app: AppModel, private val scope: CoroutineScope)
         }
     }
 
+    /** Demo (screenshots): an open room with two friends in. */
+    fun showDemo() {
+        guests = listOf(JamGuest("g1", "Giulia"), JamGuest("g2", "Tommaso"))
+        status = Status.Open(JamInvite.link("demo".repeat(30), hostName))
+    }
+
     suspend fun close() {
         if (status == Status.Off) return
         for (link in links.values.toList()) {
@@ -219,7 +225,8 @@ class JamHostModel(private val app: AppModel, private val scope: CoroutineScope)
                 val records = ids.mapNotNull { found[it] }
                 if (records.isNotEmpty()) {
                     for (record in records) addedBy[record.id] = guest.name
-                    if (checked.next) player.playNext(records) else player.addToQueue(records)
+                    // Through the app, which gets the player ready first and leaves out what can't play offline.
+                    if (checked.next) app.playNext(records) else app.addToQueue(records)
                 }
             }
             is JamEdit.Remove -> player.removeFromQueue(checked.position)
@@ -252,7 +259,7 @@ class JamHostModel(private val app: AppModel, private val scope: CoroutineScope)
             hostName = hostName,
             queue = queue.map { jamTrack(it) },
             currentIndex = if (player.current == null) null else player.index,
-            isPlaying = player.isPlaying,
+            isPlaying = player.isPlaying && !player.isStalled,
             positionSeconds = player.exactPosition,
             hostTimeMs = JamNetwork.nowMs(),
             addedBy = queue.map { addedBy[it.id] },

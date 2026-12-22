@@ -42,6 +42,7 @@ class MainActivity : ComponentActivity() {
         } else {
             DemoOptions()
         }
+        if (isDemo) JadeApp.model.demoJam = extras?.getString("demoJam")
         JadeApp.model.start(isDemo, onboarding = demo.onboarding != null)
 
         // The playing song and download progress show as notifications (Android 13+ asks first).

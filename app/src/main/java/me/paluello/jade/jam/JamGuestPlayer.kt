@@ -58,7 +58,21 @@ class JamGuestPlayer(private val context: Context) {
     private var lastSeekAt = 0L
     private var controller: MediaController? = null
 
+    /** True while Jade itself starts or stops the player. */
+    private var driving = false
+    private inline fun drive(action: () -> Unit) {
+        driving = true
+        try { action() } finally { driving = false }
+    }
+
     private val listener = object : Player.Listener {
+        // Play or pause from the notification or the headset, or another app taking the audio: it counts as
+        // "paused only here", or the next sync with the host would undo it.
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (driving || loadedTrackId == null) return
+            isMuted = !playWhenReady
+            if (playWhenReady) lastSeekAt = 0
+        }
         override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
         override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_READY) problem = null }
         override fun onPlayerError(error: PlaybackException) {
@@ -102,7 +116,7 @@ class JamGuestPlayer(private val context: Context) {
     fun toggleMute(state: JamRoomState?, hostNowMs: Long) {
         isMuted = !isMuted
         if (isMuted) {
-            exo.pause()
+            drive { exo.pause() }
         } else if (state != null) {
             // Back in: jump to where the host is now.
             lastSeekAt = 0
@@ -130,9 +144,9 @@ class JamGuestPlayer(private val context: Context) {
             seek(if (state.isPlaying) expected + 0.3 else expected)
         }
         if (state.isPlaying && !isMuted) {
-            if (!exo.playWhenReady) exo.play()
+            if (!exo.playWhenReady) drive { exo.play() }
         } else if (exo.playWhenReady) {
-            exo.pause()
+            drive { exo.pause() }
         }
     }
 
@@ -160,7 +174,7 @@ class JamGuestPlayer(private val context: Context) {
     /** The cover on the lock screen, once it has arrived. */
     fun setArtwork(trackId: String, data: ByteArray) {
         val item = exo.currentMediaItem ?: return
-        if (item.mediaId != trackId) return
+        if (item.mediaId != trackId || item.mediaMetadata.artworkData != null) return
         exo.replaceMediaItem(exo.currentMediaItemIndex, item.buildUpon().setMediaMetadata(
             item.mediaMetadata.buildUpon().setArtworkData(data, MediaMetadata.PICTURE_TYPE_FRONT_COVER).build(),
         ).build())

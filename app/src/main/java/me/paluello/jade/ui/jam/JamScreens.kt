@@ -5,6 +5,8 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.media.AudioManager
+import android.media.MediaRouter
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -13,25 +15,19 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
-import androidx.compose.material.icons.automirrored.filled.VolumeOff
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
@@ -39,12 +35,7 @@ import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.PersonOff
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SkipNext
@@ -55,9 +46,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -65,7 +54,6 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -77,7 +65,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -86,7 +73,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil3.compose.AsyncImage
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
@@ -98,10 +84,7 @@ import me.paluello.jade.core.jam.Jam
 import me.paluello.jade.core.jam.JamAlbum
 import me.paluello.jade.core.jam.JamEdit
 import me.paluello.jade.core.jam.JamInvite
-import me.paluello.jade.core.jam.JamRoomState
 import me.paluello.jade.core.jam.JamTrack
-import me.paluello.jade.core.logic.Format
-import me.paluello.jade.jam.JamGuestModel
 import me.paluello.jade.jam.JamHostModel
 import me.paluello.jade.ui.Danger
 import me.paluello.jade.ui.Jade
@@ -125,14 +108,15 @@ fun JamScreen() {
     var showsHost by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf(model.jamName) }
     val host = model.jamHost
+    val inJam = model.jamGuest.isActive
     Page("Ascolta insieme") { padding ->
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
-            SettingsGroup {
-                SettingsRow(
+            SettingsGroup(footer = if (inJam) "Sei già in una Jam: la trovi nel lettore." else null) {
+                if (!inJam) SettingsRow(
                     if (host.isOpen) "Stanza aperta" else "Apri una stanza", Icons.Filled.Groups, Pink,
                     subtitle = if (host.isOpen) "${host.guests.size} in ascolto" else "Fino a 5 amici, anche da casa loro",
                 ) { showsHost = true }
-                if (!host.isOpen) {
+                if (!host.isOpen && !inJam) {
                     SettingsRow("Entra con un invito", Icons.Filled.ConfirmationNumber, Color(0xFF8E8E93)) { model.jamJoin = JamJoinRequest() }
                 }
             }
@@ -220,6 +204,8 @@ fun JamHostSheet(onDismiss: () -> Unit) {
                             }
                         }
                     }
+                    Text("AUDIO SU QUESTO TELEFONO", fontSize = 13.sp, color = Secondary, modifier = Modifier.padding(top = 8.dp))
+                    HostAudioRow()
                     TextButton(onClick = { scope.launch { host.close() } }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                         Text("Chiudi la stanza", color = Danger)
                     }
@@ -227,6 +213,39 @@ fun JamHostSheet(onDismiss: () -> Unit) {
             }
         }
     }
+}
+
+/**
+ * What this phone's own player is doing and where the sound goes, for when the friends hear the music and
+ * the host doesn't.
+ */
+@Composable
+private fun HostAudioRow() {
+    val context = LocalContext.current
+    val player = model.player
+    var output by remember { mutableStateOf("") }
+    var isSilent by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val router = context.getSystemService(Context.MEDIA_ROUTER_SERVICE) as MediaRouter
+        while (true) {
+            isSilent = audio.getStreamVolume(AudioManager.STREAM_MUSIC) == 0
+            output = runCatching { router.getSelectedRoute(MediaRouter.ROUTE_TYPE_LIVE_AUDIO).getName(context)?.toString() }.getOrNull().orEmpty()
+            delay(2_000)
+        }
+    }
+    val error = player.playbackError
+    val (text, warns) = when {
+        player.current == null -> "Niente in riproduzione: scegli un brano" to false
+        error != null -> "Non si sente: $error" to true
+        !player.isPlaying -> "In pausa" to false
+        player.isStalled -> "Carico il brano…" to false
+        isSilent -> "Il volume è a zero" to true
+        output.isEmpty() -> "In riproduzione" to false
+        else -> "Si sente da: $output" to false
+    }
+    Text(text, color = if (warns) StatusOrange else Secondary,
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(GroupColor).padding(16.dp))
 }
 
 @Composable
@@ -327,200 +346,15 @@ fun JamJoinSheet(request: JamJoinRequest, onDismiss: () -> Unit) {
 
 // region Guest
 
-/** The room as a guest sees it: the song playing, the queue (editable) and a search in the host's library. */
-@Composable
-fun JamGuestScreen() {
-    val guest = model.jamGuest
-    var searching by remember { mutableStateOf(false) }
-    BackHandler {
-        if (guest.status is JamGuestModel.Status.Ended) guest.dismiss()
-    }
-    Column(Modifier.fillMaxSize().background(Color.Black).statusBarsPadding().navigationBarsPadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp).height(56.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(width = 72.dp, height = 48.dp), contentAlignment = Alignment.CenterStart) {
-                if (guest.isActive) TextButton(onClick = { guest.leave() }) { Text("Esci", color = Danger) }
-            }
-            Text(guest.state?.let { "Con ${it.hostName}" } ?: "Ascolta insieme", fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            Box(Modifier.size(width = 72.dp, height = 48.dp), contentAlignment = Alignment.CenterEnd) {
-                if (guest.state != null && guest.status == JamGuestModel.Status.Joined) {
-                    IconButton(onClick = { searching = true }) { Icon(Icons.Filled.Add, "Aggiungi", tint = Jade) }
-                }
-            }
-        }
-        Box(Modifier.weight(1f)) {
-            when (val status = guest.status) {
-                is JamGuestModel.Status.Connecting -> Column(
-                    Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-                ) {
-                    CircularProgressIndicator(color = Jade)
-                    Text("Mi collego a ${status.hostName ?: "chi ti ha invitato"}…", color = Secondary)
-                }
-                is JamGuestModel.Status.Ended -> Column(
-                    Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
-                ) {
-                    Icon(Icons.Filled.PersonOff, null, tint = Secondary, modifier = Modifier.size(48.dp))
-                    Text("Fine dell'ascolto insieme", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text(status.reason, color = Secondary, textAlign = TextAlign.Center)
-                    SetupButton("Chiudi") { guest.dismiss() }
-                }
-                else -> {
-                    val state = guest.state
-                    if (state != null) RoomContent(state) { searching = true }
-                    else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Jade) }
-                }
-            }
-        }
-    }
-    if (searching) JamSearchSheet { searching = false }
-}
-
-@Composable
-private fun RoomContent(state: JamRoomState, onAdd: () -> Unit) {
-    val guest = model.jamGuest
-    val base = (state.currentIndex ?: -1) + 1
-    val upcoming = state.upcoming
-    LazyColumn(Modifier.fillMaxSize()) {
-        item {
-            Column(
-                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                Cover(state.current?.albumId, 240)
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(state.current?.name ?: "Niente in riproduzione", fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                    Text(state.current?.artist ?: "", color = Secondary)
-                }
-                val duration = state.current?.durationSeconds
-                if (duration != null && duration > 0) {
-                    var now by remember { mutableLongStateOf(guest.hostTimeNowMs) }
-                    LaunchedEffect(state) { while (true) { now = guest.hostTimeNowMs; delay(1_000) } }
-                    val position = minOf(state.expectedPosition(now), duration)
-                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        LinearProgressIndicator(
-                            progress = { (position / duration).toFloat() }, color = Jade, trackColor = Color.White.copy(alpha = 0.15f),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Row {
-                            Text(Format.duration(position), fontSize = 12.sp, color = Secondary)
-                            Spacer(Modifier.weight(1f))
-                            Text(Format.duration(duration), fontSize = 12.sp, color = Secondary)
-                        }
-                    }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                    OutlinedButton(onClick = { guest.player.toggleMute(guest.state, guest.hostTimeNowMs) }) {
-                        Icon(if (guest.player.isMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp, null, tint = Jade, modifier = Modifier.size(18.dp))
-                        Text(if (guest.player.isMuted) "  Riattiva l'audio" else "  Silenzia qui", color = Jade)
-                    }
-                    if (!state.isPlaying) Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.Pause, null, tint = Secondary, modifier = Modifier.size(18.dp))
-                        Text(" In pausa", color = Secondary)
-                    }
-                }
-                // A check line: how the phones are connected and what the player is doing.
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    val problem = guest.player.problem
-                    if (problem != null) {
-                        Text(problem, fontSize = 12.sp, color = StatusOrange, textAlign = TextAlign.Center)
-                    } else if (state.isPlaying && !guest.player.isMuted) {
-                        Text(if (guest.player.isPlaying) "Musica in arrivo" else "Carico il brano…", fontSize = 12.sp, color = Secondary)
-                    }
-                    guest.linkInfo?.let { Text(it, fontSize = 12.sp, color = Secondary, textAlign = TextAlign.Center) }
-                }
-                Text(
-                    "Play, pausa e salti li decide ${state.hostName}. Tu puoi cambiare la coda: tocca ⋮ accanto a un brano per spostarlo o toglierlo.",
-                    fontSize = 13.sp, color = Secondary, textAlign = TextAlign.Center,
-                )
-            }
-        }
-        item { Header("Prossimi") }
-        if (upcoming.isEmpty()) {
-            item {
-                Row(Modifier.fillMaxWidth().clickable(onClick = onAdd).padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.Add, null, tint = Jade)
-                    Text("  Aggiungi un brano", color = Jade)
-                }
-            }
-        }
-        itemsIndexed(upcoming, key = { i, t -> "$i-${t.id}" }) { offset, track ->
-            val position = base + offset
-            UpcomingRow(track, state.addedBy.getOrNull(position), offset, upcoming.size, position)
-        }
-        item { Header("In ascolto") }
-        item { PersonRow("${state.hostName} (ospita)", Icons.Filled.Home) }
-        items(state.guests, key = { it.id }) { person ->
-            PersonRow(if (person.id == guest.myId) "${person.name} (tu)" else person.name, Icons.Filled.Person)
-        }
-        item { Spacer(Modifier.height(24.dp)) }
-    }
-}
-
 @Composable
 private fun Header(title: String) {
     Text(title.uppercase(), fontSize = 13.sp, color = Secondary, modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 6.dp))
 }
 
-@Composable
-private fun PersonRow(name: String, icon: ImageVector) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Icon(icon, null, tint = Jade, modifier = Modifier.size(20.dp))
-        Text(name)
-    }
-}
-
-/** A song after the one playing: the same moves as in your own queue. */
-@Composable
-private fun UpcomingRow(track: JamTrack, addedBy: String?, offset: Int, count: Int, position: Int) {
-    val guest = model.jamGuest
-    var menu by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        TrackText(track, addedBy, Modifier.weight(1f))
-        Box {
-            IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Altro", tint = Secondary) }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                if (offset > 0) {
-                    DropdownMenuItem(text = { Text("Suona dopo questo") }, onClick = { menu = false; guest.send(JamEdit.Move(offset, 0, track.id)) })
-                    DropdownMenuItem(text = { Text("Sposta su") }, onClick = { menu = false; guest.send(JamEdit.Move(offset, offset - 1, track.id)) })
-                }
-                if (offset < count - 1) {
-                    DropdownMenuItem(text = { Text("Sposta giù") }, onClick = { menu = false; guest.send(JamEdit.Move(offset, offset + 2, track.id)) })
-                }
-                DropdownMenuItem(text = { Text("Togli dalla coda", color = Danger) }, onClick = { menu = false; guest.send(JamEdit.Remove(position, track.id)) })
-            }
-        }
-    }
-}
-
-@Composable
-private fun TrackText(track: JamTrack, addedBy: String? = null, modifier: Modifier = Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(track.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Row {
-            track.artist?.let { Text(it, fontSize = 13.sp, color = Secondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false)) }
-            addedBy?.let { Text(" · aggiunta da $it", fontSize = 13.sp, color = Jade.copy(alpha = 0.8f), maxLines = 1) }
-        }
-    }
-}
-
-@Composable
-private fun Cover(albumId: String?, size: Int) {
-    val data = albumId?.let { model.jamGuest.covers[it] }
-    Box(Modifier.size(size.dp).clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.08f)), contentAlignment = Alignment.Center) {
-        if (data != null) AsyncImage(model = data, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        else Icon(Icons.Filled.MusicNote, null, tint = Secondary, modifier = Modifier.size(54.dp))
-    }
-}
-
 /** Search in the host's library; a song or an album goes next or at the end of the queue. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun JamSearchSheet(onDismiss: () -> Unit) {
+internal fun JamSearchSheet(onDismiss: () -> Unit) {
     val guest = model.jamGuest
     var text by remember { mutableStateOf("") }
     var tracks by remember { mutableStateOf<List<JamTrack>>(emptyList()) }
@@ -578,9 +412,15 @@ private fun JamSearchSheet(onDismiss: () -> Unit) {
             if (albums.isNotEmpty()) {
                 item { Header(if (text.isEmpty()) "Aggiunti di recente" else "Album") }
                 items(albums, key = { "a-" + it.id }) { a ->
-                    Column(Modifier.fillMaxWidth().clickable { album = a }.padding(horizontal = 20.dp, vertical = 10.dp)) {
-                        Text(a.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(listOfNotNull(a.artist, a.year?.toString()).joinToString(" · "), fontSize = 13.sp, color = Secondary, maxLines = 1)
+                    Row(
+                        Modifier.fillMaxWidth().clickable { album = a }.padding(horizontal = 20.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        JamArtwork(a.id, Modifier.size(44.dp), 4.dp)
+                        Column {
+                            Text(a.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(listOfNotNull(a.artist, a.year?.toString()).joinToString(" · "), fontSize = 13.sp, color = Secondary, maxLines = 1)
+                        }
                     }
                 }
             }
@@ -589,7 +429,7 @@ private fun JamSearchSheet(onDismiss: () -> Unit) {
                 items(tracks, key = { "t-" + it.id }) { track ->
                     var menu by remember { mutableStateOf(false) }
                     Box {
-                        Row(Modifier.fillMaxWidth().clickable { menu = true }.padding(horizontal = 20.dp, vertical = 8.dp)) { TrackText(track) }
+                        Row(Modifier.fillMaxWidth().clickable { menu = true }.padding(horizontal = 20.dp, vertical = 8.dp)) { JamTrackRow(track) }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             DropdownMenuItem(text = { Text("Riproduci dopo") }, onClick = {
                                 menu = false
@@ -642,7 +482,7 @@ private fun AlbumTracks(album: JamAlbum, onBack: () -> Unit, onAdded: (String) -
                     guest.send(JamEdit.Add(listOf(track), next = false))
                     onAdded("\"${track.name}\" aggiunta in coda")
                 }.padding(horizontal = 20.dp, vertical = 8.dp),
-            ) { TrackText(track) }
+            ) { JamTrackRow(track) }
         }
         item { Text("Tocca un brano per aggiungerlo in coda.", fontSize = 13.sp, color = Secondary, modifier = Modifier.padding(20.dp)) }
     }

@@ -89,6 +89,20 @@ class JamGuestModel(context: Context, private val scope: CoroutineScope, private
         }
     }
 
+    /** Demo (screenshots): in someone's room, with a queue some friends added to. */
+    fun showDemo(demo: JamRoomState) {
+        state = demo
+        myId = demo.guests.firstOrNull()?.id
+        linkInfo = "Diretto · 24 ms"
+        status = Status.Joined
+    }
+
+    /** The song can be heard on this phone (the host is playing, and it isn't paused here). */
+    val isSounding: Boolean get() = state?.isPlaying == true && !player.isMuted
+
+    /** Play/pause on a guest's phone: only here, the room goes on. */
+    fun togglePlayHere() = player.toggleMute(state, hostTimeNowMs)
+
     fun leave() { scope.launch { end(null) } }
 
     /** Back to idle once the guest has read why the room ended. */
@@ -213,13 +227,18 @@ class JamGuestModel(context: Context, private val scope: CoroutineScope, private
 
     private fun askCovers(state: JamRoomState) {
         val ids = (listOfNotNull(state.current) + state.upcoming.take(20)).mapNotNull { it.albumId }
-        for (id in ids) {
-            if (!coversAsked.add(id)) continue
-            scope.launch {
-                val data = player.fetch(JamStreamRequest(JamStreamRequest.Kind.COVER, id)) ?: return@launch
-                covers = covers + (id to data)
-                this@JamGuestModel.state?.current?.takeIf { it.albumId == id }?.let { player.setArtwork(it.id, data) }
-            }
+        for (id in ids) askCover(id)
+        // A new song from an album whose cover is already here.
+        state.current?.let { track -> covers[track.albumId]?.let { player.setArtwork(track.id, it) } }
+    }
+
+    /** Asks the host for a cover, once. */
+    fun askCover(id: String) {
+        if (connection == null || !coversAsked.add(id)) return
+        scope.launch {
+            val data = player.fetch(JamStreamRequest(JamStreamRequest.Kind.COVER, id)) ?: return@launch
+            covers = covers + (id to data)
+            state?.current?.takeIf { it.albumId == id }?.let { player.setArtwork(it.id, data) }
         }
     }
 

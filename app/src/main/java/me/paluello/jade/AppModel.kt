@@ -24,7 +24,10 @@ import me.paluello.jade.core.jellyfin.JellyfinSession
 import me.paluello.jade.core.jellyfin.JellyfinUrls
 import me.paluello.jade.core.jellyfin.Lyrics
 import me.paluello.jade.core.jellyfin.ServerDiscovery
+import me.paluello.jade.core.jam.JamGuest
 import me.paluello.jade.core.jam.JamInvite
+import me.paluello.jade.core.jam.JamRoomState
+import me.paluello.jade.core.jam.JamTrack
 import me.paluello.jade.jam.JamGuestModel
 import me.paluello.jade.jam.JamHostModel
 import me.paluello.jade.core.server.PlayUpload
@@ -133,6 +136,10 @@ class AppModel(private val context: Context) {
     val jamGuest = JamGuestModel(context, scope) { customRelay }
     /** "Entra con un invito": from a jade://jam link (QR) or from the welcome screen; null when closed. */
     var jamJoin by mutableStateOf<JamJoinRequest?>(null)
+    /** Asked to play own music while a guest in a Jam: the app asks whether to leave it first. */
+    var asksToLeaveJam by mutableStateOf(false)
+    /** host | guest: the demo is in a Jam, on either side (screenshots). */
+    var demoJam: String? = null
     /** The name the others see in a room; Jellyfin's user name when empty. */
     var jamName by mutableStateOf(settings.prefs.getString(JAM_NAME_KEY, null) ?: "")
         private set
@@ -169,6 +176,7 @@ class AppModel(private val context: Context) {
         jadeServer.start(demo)
         player.onPlayFinished = { reportPlays() }
         player.onNeedSuggestions = { refillSmartShuffle() }
+        player.isBlocked = { jamGuest.isActive }
         player.onToggleLike = { player.current?.let { scope.launch { toggleFavorite(it) } } }
         scope.launch {
             if (demo && onboarding) {
@@ -183,6 +191,20 @@ class AppModel(private val context: Context) {
                     phase = Phase.SignedIn(library)
                     val tracks = library.dao.tracksOfAlbum("demo-al-bigthief")
                     player.showPreview(tracks, 4, library.dao.album("demo-al-bigthief"))
+                    if (demoJam == "host") jamHost.showDemo()
+                    if (demoJam == "guest") {
+                        val queue = tracks.drop(4) + library.dao.tracksOfAlbum("demo-al-smiths").take(5)
+                        jamGuest.showDemo(JamRoomState(
+                            hostName = "Mattia",
+                            queue = queue.map {
+                                JamTrack(it.id, it.name, it.artistNames ?: it.albumArtistName, albumId = it.albumId, durationSeconds = it.durationSeconds)
+                            },
+                            currentIndex = 0, isPlaying = true, positionSeconds = player.currentTime,
+                            hostTimeMs = me.paluello.jade.jam.JamNetwork.nowMs(),
+                            addedBy = queue.indices.map { if (it == 2) "Giulia" else if (it == 4) "Tommaso" else null },
+                            guests = listOf(JamGuest("g1", "Giulia"), JamGuest("g2", "Tommaso")),
+                        ))
+                    }
                     jadeServer.refreshHealth()
                     jadeServer.refreshSummary()
                 } catch (e: Exception) {
@@ -359,9 +381,15 @@ class AppModel(private val context: Context) {
 
     fun isPlayable(track: Track): Boolean = !isOffline || downloads.states[track.id] == me.paluello.jade.data.Download.DONE
 
+    /** Two musics at once make no sense: own songs start only after leaving the Jam. */
+    private fun readyForOwnMusic(): Boolean {
+        if (jamGuest.isActive) { asksToLeaveJam = true; return false }
+        return configurePlayer()
+    }
+
     /** Offline, only songs on the device can play: the others are skipped. */
     fun play(tracks: List<Track>, startAt: Int = 0, shuffled: Boolean = false, context: String? = null) {
-        if (!configurePlayer()) return
+        if (!readyForOwnMusic()) return
         player.playContext = context
         var list = tracks
         var start = startAt
@@ -376,8 +404,8 @@ class AppModel(private val context: Context) {
         player.play(list, if (shuffled) list.indices.random() else start)
     }
 
-    fun playNext(tracks: List<Track>) { if (configurePlayer()) player.playNext(tracks.filter(::isPlayable)) }
-    fun addToQueue(tracks: List<Track>) { if (configurePlayer()) player.addToQueue(tracks.filter(::isPlayable)) }
+    fun playNext(tracks: List<Track>) { if (readyForOwnMusic()) player.playNext(tracks.filter(::isPlayable)) }
+    fun addToQueue(tracks: List<Track>) { if (readyForOwnMusic()) player.addToQueue(tracks.filter(::isPlayable)) }
 
     /** Lyrics from Jellyfin, kept in memory for the session. Null when there are none or offline. */
     suspend fun lyrics(track: Track?): Lyrics? {
