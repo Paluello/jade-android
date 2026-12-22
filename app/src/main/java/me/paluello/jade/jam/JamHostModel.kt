@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.paluello.jade.AppModel
 import me.paluello.jade.core.http.OkHttpTransport
+import me.paluello.jade.core.i18n.tr
 import me.paluello.jade.core.jam.Jam
 import me.paluello.jade.core.jam.JamAlbum
 import me.paluello.jade.core.jam.JamContentType
@@ -85,7 +86,7 @@ class JamHostModel(private val app: AppModel, private val scope: CoroutineScope)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                status = Status.Failed("Non riesco ad aprire la stanza: ${e.message ?: e.javaClass.simpleName}")
+                status = Status.Failed(tr("Non riesco ad aprire la stanza: %s", e.message ?: e.javaClass.simpleName))
                 closeEndpoint()
             }
         }
@@ -100,7 +101,7 @@ class JamHostModel(private val app: AppModel, private val scope: CoroutineScope)
     suspend fun close() {
         if (status == Status.Off) return
         for (link in links.values.toList()) {
-            runCatching { link.channel.write(JamMessage.Closed("$hostName ha chiuso la stanza.")) }
+            runCatching { link.channel.write(JamMessage.Closed(tr("%s ha chiuso la stanza.", hostName))) }
             link.channel.finish()
         }
         closeEndpoint()
@@ -109,7 +110,7 @@ class JamHostModel(private val app: AppModel, private val scope: CoroutineScope)
 
     suspend fun remove(guest: JamGuest) {
         val link = links[guest.id] ?: return
-        runCatching { link.channel.write(JamMessage.Closed("$hostName ti ha fatto uscire dalla stanza.")) }
+        runCatching { link.channel.write(JamMessage.Closed(tr("%s ti ha fatto uscire dalla stanza.", hostName))) }
         link.channel.finish()
         runCatching { link.connection.close(0, "removed".encodeToByteArray()) }
         drop(guest.id)
@@ -155,17 +156,17 @@ class JamHostModel(private val app: AppModel, private val scope: CoroutineScope)
 
     private suspend fun converse(connection: Connection, channel: JamChannel, name: String, version: Int) {
         if (version != Jam.PROTOCOL_VERSION) {
-            runCatching { channel.write(JamMessage.Refused("Tu e $hostName avete versioni di Jade diverse: aggiornate l'app tutti e due.")) }
+            runCatching { channel.write(JamMessage.Refused(tr("Tu e %s avete versioni di Jade diverse: aggiornate l'app tutti e due.", hostName))) }
             channel.finish()
             return
         }
         if (links.size >= Jam.MAX_GUESTS) {
-            runCatching { channel.write(JamMessage.Refused("La stanza è piena: al massimo ${Jam.MAX_GUESTS} ospiti.")) }
+            runCatching { channel.write(JamMessage.Refused(tr("La stanza è piena: al massimo %s ospiti.", Jam.MAX_GUESTS))) }
             channel.finish()
             return
         }
         val clean = name.trim().take(40)
-        val guest = JamGuest(UUID.randomUUID().toString().uppercase(), clean.ifEmpty { "Ospite" })
+        val guest = JamGuest(UUID.randomUUID().toString().uppercase(), clean.ifEmpty { tr("Ospite") })
         links[guest.id] = Link(guest, connection, channel)
         guests = guests + guest
         runCatching { channel.write(JamMessage.Welcome(guest.id)) }
@@ -318,7 +319,7 @@ class JamHostModel(private val app: AppModel, private val scope: CoroutineScope)
         val session = app.session
         val album = app.library?.dao?.album(albumId)
         if (session == null || album == null) {
-            runCatching { channel.write(JamStreamResponse(ok = false, message = "Copertina non trovata")) }
+            runCatching { channel.write(JamStreamResponse(ok = false, message = tr("Copertina non trovata"))) }
             return
         }
         val url = JellyfinUrls.image(session, album.id, album.imageTag, 600)
@@ -328,7 +329,7 @@ class JamHostModel(private val app: AppModel, private val scope: CoroutineScope)
             }.getOrNull()
         }
         if (data == null) {
-            runCatching { channel.write(JamStreamResponse(ok = false, message = "Copertina non disponibile")) }
+            runCatching { channel.write(JamStreamResponse(ok = false, message = tr("Copertina non disponibile"))) }
             return
         }
         runCatching {
@@ -346,14 +347,14 @@ class JamHostModel(private val app: AppModel, private val scope: CoroutineScope)
         when {
             file != null -> sendLocal(file, request, contentType, channel)
             session != null && !app.isOffline -> sendRemote(JellyfinUrls.staticAudio(session, request.id), request, contentType, channel)
-            else -> runCatching { channel.write(JamStreamResponse(ok = false, message = "Brano non disponibile senza connessione al server")) }
+            else -> runCatching { channel.write(JamStreamResponse(ok = false, message = tr("Brano non disponibile senza connessione al server"))) }
         }
     }
 
     private suspend fun sendLocal(file: File, request: JamStreamRequest, contentType: String, channel: JamChannel) {
         val handle = withContext(Dispatchers.IO) { runCatching { RandomAccessFile(file, "r") }.getOrNull() }
         if (handle == null) {
-            runCatching { channel.write(JamStreamResponse(ok = false, message = "File non leggibile")) }
+            runCatching { channel.write(JamStreamResponse(ok = false, message = tr("File non leggibile"))) }
             return
         }
         try {
@@ -399,7 +400,7 @@ class JamHostModel(private val app: AppModel, private val scope: CoroutineScope)
                 }.getOrNull()
             }
             if (answer == null) {
-                if (!sentHeader) runCatching { channel.write(JamStreamResponse(ok = false, message = "Il server non risponde")) }
+                if (!sentHeader) runCatching { channel.write(JamStreamResponse(ok = false, message = tr("Il server non risponde"))) }
                 return
             }
             val (code, range, data) = answer

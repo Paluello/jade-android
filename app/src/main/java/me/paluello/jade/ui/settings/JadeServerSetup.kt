@@ -70,6 +70,7 @@ import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import me.paluello.jade.core.i18n.tr
 import me.paluello.jade.core.server.JadeBridge
 import me.paluello.jade.core.server.JadeServerClient
 import me.paluello.jade.core.server.JadeServerError
@@ -81,27 +82,27 @@ import me.paluello.jade.ui.StatusOrange
 import me.paluello.jade.ui.model
 
 /** What a greyed-out Jade-Server page explains when tapped. */
-enum class JadeServerFeature(val title: String, val text: String, val icon: ImageVector, val color: Color) {
-    SUGGESTIONS(
-        "I suggerimenti arrivano da Jade-Server",
-        "Jade-Server tiene i tuoi ascolti a casa tua e da lì propone musica simile. Per vederli, collega il tuo Jade-Server: ci vuole un minuto.",
-        Icons.Filled.AutoAwesome, Purple,
-    ),
-    CHECKUP(
-        "Il controllo della libreria lo fa Jade-Server",
-        "Jade-Server guarda le cartelle della musica e trova gli album doppi. Collegalo per vedere cosa ha trovato.",
-        Icons.Filled.Verified, Orange,
-    ),
-    ONLINE(
-        "La ricerca online passa da Jade-Server",
-        "Jade-Server cerca gli album che non hai e li aggiunge a Jellyfin. Collegalo per cercare oltre la tua libreria.",
-        Icons.Filled.Language, Blue,
-    ),
-    REQUESTS(
-        "Le richieste di album passano da Jade-Server",
-        "Jade-Server prende le richieste di album e le porta in Jellyfin. Collegalo per chiedere quello che manca.",
-        Icons.Filled.Inbox, Color(0xFF8E8E93),
-    ),
+enum class JadeServerFeature(val icon: ImageVector, val color: Color) {
+    SUGGESTIONS(Icons.Filled.AutoAwesome, Purple),
+    CHECKUP(Icons.Filled.Verified, Orange),
+    ONLINE(Icons.Filled.Language, Blue),
+    REQUESTS(Icons.Filled.Inbox, Color(0xFF8E8E93));
+
+    val title: String
+        get() = when (this) {
+            SUGGESTIONS -> tr("I suggerimenti arrivano da Jade-Server")
+            CHECKUP -> tr("Il controllo della libreria lo fa Jade-Server")
+            ONLINE -> tr("La ricerca online passa da Jade-Server")
+            REQUESTS -> tr("Le richieste di album passano da Jade-Server")
+        }
+
+    val text: String
+        get() = when (this) {
+            SUGGESTIONS -> tr("Jade-Server tiene i tuoi ascolti a casa tua e da lì propone musica simile. Per vederli, collega il tuo Jade-Server: ci vuole un minuto.")
+            CHECKUP -> tr("Jade-Server guarda le cartelle della musica e trova gli album doppi. Collegalo per vedere cosa ha trovato.")
+            ONLINE -> tr("Jade-Server cerca gli album che non hai e li aggiunge a Jellyfin. Collegalo per cercare oltre la tua libreria.")
+            REQUESTS -> tr("Jade-Server prende le richieste di album e le porta in Jellyfin. Collegalo per chiedere quello che manca.")
+        }
 }
 
 /** The sheet over a greyed-out page: what it needs, and the way to get it. */
@@ -118,9 +119,9 @@ fun JadeServerNeededSheet(feature: JadeServerFeature, onDismiss: () -> Unit) {
             Text(feature.title, fontSize = 22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             Text(feature.text, color = Secondary, textAlign = TextAlign.Center)
             Spacer(Modifier.height(8.dp))
-            SetupButton("Collega Jade-Server") { onDismiss(); model.openServerSetup() }
-            SetupButton("Non ce l'ho: come si installa", primary = false) { onDismiss(); model.openServerSetup(install = true) }
-            TextButton(onClick = onDismiss) { Text("Non ora", color = Jade) }
+            SetupButton(tr("Collega Jade-Server")) { onDismiss(); model.openServerSetup() }
+            SetupButton(tr("Non ce l'ho: come si installa"), primary = false) { onDismiss(); model.openServerSetup(install = true) }
+            TextButton(onClick = onDismiss) { Text(tr("Non ora"), color = Jade) }
         }
     }
 }
@@ -135,19 +136,19 @@ fun scanPairInvite(context: android.content.Context, onInvite: (JadeBridge.PairI
     GmsBarcodeScanning.getClient(context, options).startScan()
         .addOnSuccessListener { barcode ->
             val invite = barcode.rawValue?.let { JadeBridge.PairInvite.parse(it) }
-            if (invite != null) onInvite(invite) else onError("Questo QR non è quello di Jade-Server. Inquadra il QR della pagina :8484/pair.")
+            if (invite != null) onInvite(invite) else onError(tr("Questo QR non è quello di Jade-Server. Inquadra il QR della pagina :8484/pair."))
         }
         .addOnFailureListener {
-            onError("Non riesco ad aprire la fotocamera. Copia il codice dalla pagina di Jade-Server e incollalo qui sotto.")
+            onError(tr("Non riesco ad aprire la fotocamera. Copia il codice dalla pagina di Jade-Server e incollalo qui sotto."))
         }
 }
 
 /** The message shown when pairing fails. */
 fun pairingMessage(error: Throwable): String = when {
     error is JadeServerError.Api && error.code == "pair_refused" ->
-        "Il codice è scaduto o è già stato usato. Ricarica la pagina di Jade-Server e riprova con quello nuovo."
-    error is JadeServerError -> error.italian
-    else -> "Jade-Server non risponde. Controlla che sia acceso e aggiornato alla 1.5, poi riprova. (${error.message ?: error.javaClass.simpleName})"
+        tr("Il codice è scaduto o è già stato usato. Ricarica la pagina di Jade-Server e riprova con quello nuovo.")
+    error is JadeServerError -> error.localized
+    else -> tr("Jade-Server non risponde. Controlla che sia acceso e aggiornato alla 1.5, poi riprova. (%s)", error.message ?: error.javaClass.simpleName)
 }
 
 /** "Hai un Jade-Server?": after the first sign-in, from Impostazioni, or from a jade://pair link. Full screen, over the app. */
@@ -200,10 +201,10 @@ fun JadeServerSetup(onClose: () -> Unit) {
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (path.isNotEmpty() && path.last() != SetupStep.DONE) {
-                    IconButton(onClick = { path.removeAt(path.lastIndex) }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Indietro") }
+                    IconButton(onClick = { path.removeAt(path.lastIndex) }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Indietro")) }
                 }
                 Spacer(Modifier.weight(1f))
-                IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Chiudi") }
+                IconButton(onClick = onClose) { Icon(Icons.Filled.Close, tr("Chiudi")) }
             }
             Box(Modifier.weight(1f)) {
                 when (path.lastOrNull()) {
@@ -219,7 +220,7 @@ fun JadeServerSetup(onClose: () -> Unit) {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)).clickable(enabled = false) {}, contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     CircularProgressIndicator(color = Jade)
-                    Text("Abbino Jade-Server…", fontWeight = FontWeight.SemiBold)
+                    Text(tr("Abbino Jade-Server…"), fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -228,8 +229,8 @@ fun JadeServerSetup(onClose: () -> Unit) {
     error?.let { message ->
         AlertDialog(
             onDismissRequest = { error = null },
-            confirmButton = { TextButton(onClick = { error = null }) { Text("Ok", color = Jade) } },
-            title = { Text("Non riesco ad abbinarlo") },
+            confirmButton = { TextButton(onClick = { error = null }) { Text(tr("Ok"), color = Jade) } },
+            title = { Text(tr("Non riesco ad abbinarlo")) },
             text = { Text(message) },
             containerColor = Color(0xFF1C1C1E),
         )
@@ -241,18 +242,18 @@ private fun SetupIntro(onSearch: () -> Unit, onSkip: () -> Unit, onInstall: () -
     SetupPage(
         content = {
             SetupHero(Icons.Filled.Storage)
-            Text("Hai un Jade-Server?", fontSize = 30.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            Text("È un piccolo programma che gira accanto a Jellyfin. Non serve, ma con lui Jade fa di più:", color = Secondary, textAlign = TextAlign.Center)
+            Text(tr("Hai un Jade-Server?"), fontSize = 30.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            Text(tr("È un piccolo programma che gira accanto a Jellyfin. Non serve, ma con lui Jade fa di più:"), color = Secondary, textAlign = TextAlign.Center)
             Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                SetupFeature(Icons.Filled.Language, Green, "Musica anche fuori casa", "Senza VPN e senza aprire porte")
-                SetupFeature(Icons.Filled.AutoAwesome, Purple, "Suggerimenti per te", "Dai tuoi ascolti, non da quelli di altri")
-                SetupFeature(Icons.Filled.Inbox, Color(0xFF8E8E93), "Richieste di album", "Chiedi quello che manca nella libreria")
+                SetupFeature(Icons.Filled.Language, Green, tr("Musica anche fuori casa"), tr("Senza VPN e senza aprire porte"))
+                SetupFeature(Icons.Filled.AutoAwesome, Purple, tr("Suggerimenti per te"), tr("Dai tuoi ascolti, non da quelli di altri"))
+                SetupFeature(Icons.Filled.Inbox, Color(0xFF8E8E93), tr("Richieste di album"), tr("Chiedi quello che manca nella libreria"))
             }
         },
         buttons = {
-            SetupButton("Cerca sulla rete di casa", onClick = onSearch)
-            SetupButton("Non ce l'ho, continua", primary = false, onClick = onSkip)
-            TextButton(onClick = onInstall) { Text("Cos'è e come si installa", color = Jade) }
+            SetupButton(tr("Cerca sulla rete di casa"), onClick = onSearch)
+            SetupButton(tr("Non ce l'ho, continua"), primary = false, onClick = onSkip)
+            TextButton(onClick = onInstall) { Text(tr("Cos'è e come si installa"), color = Jade) }
         },
     )
 }
@@ -272,13 +273,13 @@ private fun SetupSearch(onDone: () -> Unit, onManual: () -> Unit, onInstall: () 
             SetupHero(Icons.Filled.Storage)
             when (discovery) {
                 Discovery.Idle, Discovery.Searching -> {
-                    Text("Cerco…", fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                    Text(tr("Cerco…"), fontSize = 30.sp, fontWeight = FontWeight.Bold)
                     CircularProgressIndicator(color = Jade, modifier = Modifier.padding(top = 8.dp))
-                    Text("Guardo sulla rete di casa, accanto a Jellyfin.", color = Secondary, textAlign = TextAlign.Center)
+                    Text(tr("Guardo sulla rete di casa, accanto a Jellyfin."), color = Secondary, textAlign = TextAlign.Center)
                 }
                 is Discovery.Found -> {
-                    Text("Trovato!", fontSize = 30.sp, fontWeight = FontWeight.Bold)
-                    Text("Sulla rete di casa c'è Jade-Server. Abbinalo a questo telefono: si usa lo stesso accesso di Jellyfin, non c'è niente da scrivere.",
+                    Text(tr("Trovato!"), fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                    Text(tr("Sulla rete di casa c'è Jade-Server. Abbinalo a questo telefono: si usa lo stesso accesso di Jellyfin, non c'è niente da scrivere."),
                         color = Secondary, textAlign = TextAlign.Center)
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0xFF1C1C1E)).padding(14.dp),
@@ -288,14 +289,14 @@ private fun SetupSearch(onDone: () -> Unit, onManual: () -> Unit, onInstall: () 
                         Column(Modifier.weight(1f)) {
                             Text("Jade-Server", fontWeight = FontWeight.SemiBold)
                             val host = runCatching { Uri.parse(discovery.url).host }.getOrNull()
-                            Text(listOfNotNull(server.health?.version?.let { "Versione $it" }, host).joinToString(" · "), fontSize = 13.sp, color = Secondary)
+                            Text(listOfNotNull(server.health?.version?.let { tr("Versione %s", it) }, host).joinToString(" · "), fontSize = 13.sp, color = Secondary)
                         }
                         Box(Modifier.size(9.dp).clip(CircleShape).background(StatusGreen))
                     }
                 }
                 Discovery.NotFound -> {
-                    Text("Non lo trovo sulla rete", fontSize = 30.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                    Text("Succede se il telefono è su un'altra rete, se il Wi-Fi tiene separati i dispositivi o se Jade-Server è spento.",
+                    Text(tr("Non lo trovo sulla rete"), fontSize = 30.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                    Text(tr("Succede se il telefono è su un'altra rete, se il Wi-Fi tiene separati i dispositivi o se Jade-Server è spento."),
                         color = Secondary, textAlign = TextAlign.Center)
                 }
             }
@@ -304,7 +305,7 @@ private fun SetupSearch(onDone: () -> Unit, onManual: () -> Unit, onInstall: () 
         buttons = {
             when (discovery) {
                 is Discovery.Found -> {
-                    SetupButton(if (connecting) "Un attimo…" else "Abbina", working = connecting) {
+                    SetupButton(if (connecting) tr("Un attimo…") else tr("Abbina"), working = connecting) {
                         scope.launch {
                             connecting = true; error = null
                             try {
@@ -319,12 +320,12 @@ private fun SetupSearch(onDone: () -> Unit, onManual: () -> Unit, onInstall: () 
                             }
                         }
                     }
-                    TextButton(onClick = onManual) { Text("Non è il mio, ne ho un altro", color = Jade) }
+                    TextButton(onClick = onManual) { Text(tr("Non è il mio, ne ho un altro"), color = Jade) }
                 }
                 Discovery.NotFound -> {
-                    SetupButton("Abbina con il QR o il codice", onClick = onManual)
-                    SetupButton("Cerca di nuovo", primary = false) { scope.launch { server.discover() } }
-                    TextButton(onClick = onInstall) { Text("Non ho ancora Jade-Server: come si installa", color = Jade) }
+                    SetupButton(tr("Abbina con il QR o il codice"), onClick = onManual)
+                    SetupButton(tr("Cerca di nuovo"), primary = false) { scope.launch { server.discover() } }
+                    TextButton(onClick = onInstall) { Text(tr("Non ho ancora Jade-Server: come si installa"), color = Jade) }
                 }
                 else -> {}
             }
@@ -347,15 +348,15 @@ private fun SetupManual(onPair: (JadeBridge.PairInvite) -> Unit, onDone: () -> U
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Text("Abbina a mano", fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp))
-        Text("Abbinalo dalla pagina web di Jade-Server: funziona da qualunque rete, anche fuori casa.",
+        Text(tr("Abbina a mano"), fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp))
+        Text(tr("Abbinalo dalla pagina web di Jade-Server: funziona da qualunque rete, anche fuori casa."),
             color = Secondary, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
 
-        SettingsGroup(header = "Abbina da qui") {
-            SettingsRow("Scansiona il QR", Icons.Filled.QrCodeScanner, Color(0xFF8E8E93), subtitle = "Dalla pagina del server, sul computer", onClick = ::scan)
+        SettingsGroup(header = tr("Abbina da qui")) {
+            SettingsRow(tr("Scansiona il QR"), Icons.Filled.QrCodeScanner, Color(0xFF8E8E93), subtitle = tr("Dalla pagina del server, sul computer"), onClick = ::scan)
             OutlinedTextField(
                 value = code, onValueChange = { code = it },
-                placeholder = { Text("Incolla qui il codice") },
+                placeholder = { Text(tr("Incolla qui il codice")) },
                 maxLines = 3,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
             )
@@ -364,20 +365,20 @@ private fun SetupManual(onPair: (JadeBridge.PairInvite) -> Unit, onDone: () -> U
                 Modifier.fillMaxWidth().clickable(enabled = invite != null && !working) { invite?.let(onPair) }.padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Abbina con il codice", color = if (invite != null) Jade else Secondary, modifier = Modifier.weight(1f))
+                Text(tr("Abbina con il codice"), color = if (invite != null) Jade else Secondary, modifier = Modifier.weight(1f))
             }
         }
         SettingsGroup {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Dov'è la pagina del server?", fontWeight = FontWeight.SemiBold)
-                Text("Dal computer di casa apri l'indirizzo del NAS con :8484/pair alla fine, per esempio nas.local:8484/pair. C'è un QR e il pulsante \"Copia il codice\". Valgono 10 minuti e per un solo telefono.",
+                Text(tr("Dov'è la pagina del server?"), fontWeight = FontWeight.SemiBold)
+                Text(tr("Dal computer di casa apri l'indirizzo del NAS con :8484/pair alla fine, per esempio nas.local:8484/pair. C'è un QR e il pulsante \"Copia il codice\". Valgono 10 minuti e per un solo telefono."),
                     fontSize = 13.sp, color = Secondary)
             }
         }
-        SettingsGroup(header = "Con l'indirizzo", footer = "Solo a casa, e per i Jade-Server più vecchi della 1.5.") {
+        SettingsGroup(header = tr("Con l'indirizzo"), footer = tr("Solo a casa, e per i Jade-Server più vecchi della 1.5.")) {
             OutlinedTextField(
                 value = address, onValueChange = { address = it },
-                placeholder = { Text("Indirizzo, per esempio 192.168.1.10:8484") },
+                placeholder = { Text(tr("Indirizzo, per esempio 192.168.1.10:8484")) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
@@ -403,14 +404,14 @@ private fun SetupManual(onPair: (JadeBridge.PairInvite) -> Unit, onDone: () -> U
                 }.padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Collega a questo indirizzo", color = if (canConnect) Jade else Secondary, modifier = Modifier.weight(1f))
+                Text(tr("Collega a questo indirizzo"), color = if (canConnect) Jade else Secondary, modifier = Modifier.weight(1f))
                 if (working) CircularProgressIndicator(color = Jade, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
             }
         }
         error?.let { Text(it, fontSize = 13.sp, color = StatusOrange, modifier = Modifier.padding(horizontal = 32.dp, vertical = 8.dp)) }
         SettingsGroup {
             Row(Modifier.fillMaxWidth().clickable(onClick = onInstall).padding(16.dp)) {
-                Text("Non ho ancora Jade-Server: come si installa", color = Jade)
+                Text(tr("Non ho ancora Jade-Server: come si installa"), color = Jade)
             }
         }
         Spacer(Modifier.height(24.dp))
@@ -423,22 +424,22 @@ private fun SetupInstall(onSearch: () -> Unit) {
     SetupPage(
         alignStart = true,
         content = {
-            Text("Installare Jade-Server", fontSize = 30.sp, fontWeight = FontWeight.Bold)
-            Text("Va sulla stessa macchina di Jellyfin (un NAS o un computer sempre acceso) con Docker. È gratis e open source.", color = Secondary)
+            Text(tr("Installare Jade-Server"), fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            Text(tr("Va sulla stessa macchina di Jellyfin (un NAS o un computer sempre acceso) con Docker. È gratis e open source."), color = Secondary)
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color(0xFF1C1C1E)).padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
-                SetupNumbered(1, "Scarica il progetto", "Da GitHub, nella cartella dei container del NAS.")
-                SetupNumbered(2, "Avvialo con Docker", "Un comando: docker compose up -d. La guida spiega cosa scrivere nel file delle impostazioni.")
-                SetupNumbered(3, "Torna qui e collega", "Jade lo trova da sola sulla rete di casa.")
+                SetupNumbered(1, tr("Scarica il progetto"), tr("Da GitHub, nella cartella dei container del NAS."))
+                SetupNumbered(2, tr("Avvialo con Docker"), tr("Un comando: docker compose up -d. La guida spiega cosa scrivere nel file delle impostazioni."))
+                SetupNumbered(3, tr("Torna qui e collega"), tr("Jade lo trova da sola sulla rete di casa."))
             }
         },
         buttons = {
-            SetupButton("Apri la guida su GitHub") {
+            SetupButton(tr("Apri la guida su GitHub")) {
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Paluello/jade-server#readme"))) }
             }
-            SetupButton("L'ho installato: cerca", primary = false, onClick = onSearch)
+            SetupButton(tr("L'ho installato: cerca"), primary = false, onClick = onSearch)
         },
     )
 }
@@ -449,19 +450,19 @@ private fun SetupDone(onClose: () -> Unit) {
     SetupPage(
         content = {
             SetupHero(Icons.Filled.Check, StatusGreen)
-            Text("Abbinato", fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            Text(tr("Abbinato"), fontSize = 30.sp, fontWeight = FontWeight.Bold)
             Text(
-                if (paired) "Da ora Jade raggiunge Jade-Server con iroh, a casa e fuori. Se cambia l'indirizzo del NAS non devi fare niente."
-                else "Jade-Server è collegato. Per usarlo fuori casa aggiornalo alla 1.5 o più recente.",
+                if (paired) tr("Da ora Jade raggiunge Jade-Server con iroh, a casa e fuori. Se cambia l'indirizzo del NAS non devi fare niente.")
+                else tr("Jade-Server è collegato. Per usarlo fuori casa aggiornalo alla 1.5 o più recente."),
                 color = Secondary, textAlign = TextAlign.Center,
             )
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0xFF1C1C1E))) {
-                DoneRow("Strada", model.bridge.path?.let { "iroh · ${it.text}" } ?: if (model.bridge.isOpen) "iroh" else "Rete di casa")
+                DoneRow(tr("Strada"), model.bridge.path?.let { "iroh · ${it.text}" } ?: if (model.bridge.isOpen) "iroh" else tr("Rete di casa"))
                 Box(Modifier.fillMaxWidth().padding(start = 16.dp).height(0.5.dp).background(Color(0xFF38383A)))
-                DoneRow("Fuori casa", if (paired) "Pronto" else "Non ancora")
+                DoneRow(tr("Fuori casa"), if (paired) tr("Pronto") else tr("Non ancora"))
             }
         },
-        buttons = { SetupButton("Continua", onClick = onClose) },
+        buttons = { SetupButton(tr("Continua"), onClick = onClose) },
     )
 }
 

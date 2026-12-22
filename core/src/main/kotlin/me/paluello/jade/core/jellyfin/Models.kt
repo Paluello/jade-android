@@ -4,6 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.time.Instant
+import me.paluello.jade.core.i18n.tr
 
 enum class ItemKind(val raw: String) {
     ARTIST("MusicArtist"), ALBUM("MusicAlbum"), TRACK("Audio");
@@ -104,7 +105,7 @@ data class JellyfinSession(
 /** Who is calling: sent to Jellyfin in every `Authorization` header. */
 data class ClientIdentity(val deviceName: String, val deviceId: String, val appVersion: String)
 
-/** Errors surfaced by the Jellyfin client. The app maps each case to an Italian message. */
+/** Errors surfaced by the Jellyfin client. The app maps each case to a message in the app language. */
 sealed class JellyfinError(message: String) : Exception(message) {
     object InvalidAddress : JellyfinError("invalid address")
     object ServerUnreachable : JellyfinError("server unreachable")
@@ -117,17 +118,17 @@ sealed class JellyfinError(message: String) : Exception(message) {
     /** A Jellyfin answered, but it is not the server the person signed in to. */
     object OtherServer : JellyfinError("other server")
 
-    /** Message shown to the person, in Italian. */
-    val italian: String
+    /** Message shown to the person, in the app language. */
+    val localized: String
         get() = when (this) {
-            InvalidAddress -> "L'indirizzo del server non è valido."
-            ServerUnreachable -> "Non riesco a raggiungere il server. Controlla l'indirizzo e la connessione."
-            TimedOut -> "Il server ci sta mettendo troppo a rispondere. Riprova tra poco."
-            is UnsupportedVersion -> "Il server usa Jellyfin $version. Jade richiede Jellyfin 10.10 o successivo."
-            InvalidCredentials -> "Nome utente o password non corretti."
-            is Http -> "Il server ha risposto con un errore ($code)."
-            Decoding -> "Il server ha risposto in un formato inatteso."
-            OtherServer -> "A quell'indirizzo c'è un altro server Jellyfin, non il tuo."
+            InvalidAddress -> tr("L'indirizzo del server non è valido.")
+            ServerUnreachable -> tr("Non riesco a raggiungere il server. Controlla l'indirizzo e la connessione.")
+            TimedOut -> tr("Il server ci sta mettendo troppo a rispondere. Riprova tra poco.")
+            is UnsupportedVersion -> tr("Il server usa Jellyfin %s. Jade richiede Jellyfin 10.10 o successivo.", version)
+            InvalidCredentials -> tr("Nome utente o password non corretti.")
+            is Http -> tr("Il server ha risposto con un errore (%s).", code)
+            Decoding -> tr("Il server ha risposto in un formato inatteso.")
+            OtherServer -> tr("A quell'indirizzo c'è un altro server Jellyfin, non il tuo.")
         }
 }
 

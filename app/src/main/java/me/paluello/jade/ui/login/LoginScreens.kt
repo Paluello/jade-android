@@ -84,6 +84,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import me.paluello.jade.R
+import me.paluello.jade.core.i18n.tr
 import me.paluello.jade.core.jellyfin.DiscoveredServer
 import me.paluello.jade.core.jellyfin.JellyfinError
 import me.paluello.jade.core.server.JadeBridge
@@ -106,7 +107,7 @@ private enum class Step { WELCOME, CHOICE, SERVER, PAIR, ACCOUNT, AWAY }
 fun LoginScreen(demo: String? = null) {
     var step by rememberSaveable { mutableStateOf(Step.entries.firstOrNull { it.name.equals(demo, ignoreCase = true) } ?: Step.WELCOME) }
     var address by rememberSaveable { mutableStateOf(model.settings.lastServer) }
-    var serverName by rememberSaveable { mutableStateOf(if (demo != null) "Casa" else null) }
+    var serverName by rememberSaveable { mutableStateOf(if (demo != null) tr("Casa") else null) }
     // The QR of a Jade-Server's /pair page opened from outside: straight to the pairing step.
     LaunchedEffect(model.pendingPairInvite) { if (model.pendingPairInvite != null) step = Step.PAIR }
     fun back() {
@@ -128,7 +129,7 @@ fun LoginScreen(demo: String? = null) {
     }
 }
 
-private fun Throwable.loginMessage(): String = (this as? JellyfinError)?.italian ?: (message ?: "Errore sconosciuto")
+private fun Throwable.loginMessage(): String = (this as? JellyfinError)?.localized ?: (message ?: tr("Errore sconosciuto"))
 
 @Composable
 private fun WelcomeStep(start: () -> Unit) {
@@ -139,21 +140,21 @@ private fun WelcomeStep(start: () -> Unit) {
         Spacer(Modifier.weight(1f))
         Image(painterResource(R.drawable.logo), null, Modifier.size(140.dp).scale(0.7f + 0.3f * a).alpha(a).clip(RoundedCornerShape(32.dp)))
         Column(Modifier.padding(top = 32.dp).alpha(a), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Benvenuto in Jade", fontSize = 32.sp, fontWeight = FontWeight.Bold)
-            Text("La tua musica di Jellyfin, anche offline.", fontSize = 20.sp, color = Secondary, textAlign = TextAlign.Center)
+            Text(tr("Benvenuto in Jade"), fontSize = 32.sp, fontWeight = FontWeight.Bold)
+            Text(tr("La tua musica di Jellyfin, anche offline."), fontSize = 20.sp, color = Secondary, textAlign = TextAlign.Center)
         }
         Spacer(Modifier.weight(1f))
         Column(Modifier.alpha(a).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Feature(Icons.Filled.LibraryMusic, "Tutta la tua libreria, sempre in ordine")
-            Feature(Icons.Filled.DownloadForOffline, "Scarica album e playlist per quando sei senza rete")
-            Feature(Icons.Filled.FormatQuote, "Testi sincronizzati, coda e riproduzione su altri dispositivi")
+            Feature(Icons.Filled.LibraryMusic, tr("Tutta la tua libreria, sempre in ordine"))
+            Feature(Icons.Filled.DownloadForOffline, tr("Scarica album e playlist per quando sei senza rete"))
+            Feature(Icons.Filled.FormatQuote, tr("Testi sincronizzati, coda e riproduzione su altri dispositivi"))
         }
         Spacer(Modifier.weight(1f))
-        YellowButton("Inizia", onClick = start)
+        YellowButton(tr("Inizia"), onClick = start)
         // A friend's room needs no Jellyfin account: the music comes from their phone.
         TextButton(onClick = { model.jamJoin = me.paluello.jade.JamJoinRequest() }, modifier = Modifier.padding(top = 6.dp).fillMaxWidth().height(44.dp)) {
             Icon(Icons.Filled.Groups, null, tint = Jade, modifier = Modifier.size(18.dp))
-            Text("  Ho un invito ad ascoltare insieme", color = Jade, fontSize = 15.sp)
+            Text(tr("  Ho un invito ad ascoltare insieme"), color = Jade, fontSize = 15.sp)
         }
     }
 }
@@ -174,7 +175,7 @@ private fun YellowButton(title: String, enabled: Boolean = true, working: Boolea
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
         if (working) { CircularProgressIndicator(Modifier.size(20.dp), color = Color.Black, strokeWidth = 2.dp); Spacer(Modifier.width(10.dp)) }
-        Text(if (working) "Un attimo…" else title, color = if (enabled) Color.Black else Color.White.copy(alpha = 0.55f), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Text(if (working) tr("Un attimo…") else title, color = if (enabled) Color.Black else Color.White.copy(alpha = 0.55f), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -192,7 +193,7 @@ private fun OnboardingPage(
             .background(Brush.radialGradient(listOf(Jade.copy(alpha = 0.14f), Color.Transparent), center = androidx.compose.ui.geometry.Offset.Zero, radius = 1200f)),
     ) {
         Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Indietro") }
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Indietro")) }
             Column(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).widthIn(max = 520.dp),
                 verticalArrangement = Arrangement.spacedBy(24.dp),
@@ -277,17 +278,17 @@ private fun ServerStep(address: String, setAddress: (String) -> Unit, onBack: ()
     LaunchedEffect(Unit) { search() }
 
     OnboardingPage(
-        "Il tuo server", "Jade si collega al tuo Jellyfin. Lo cerco sulla rete Wi-Fi, oppure scrivi tu l'indirizzo.",
-        "Continua", checking, address.isNotBlank(), onBack, { check() },
+        tr("Il tuo server"), tr("Jade si collega al tuo Jellyfin. Lo cerco sulla rete Wi-Fi, oppure scrivi tu l'indirizzo."),
+        tr("Continua"), checking, address.isNotBlank(), onBack, { check() },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Sulla tua rete", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text(tr("Sulla tua rete"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 if (searching) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                else TextButton(onClick = { scope.launch { search() } }) { Text("Cerca ancora") }
+                else TextButton(onClick = { scope.launch { search() } }) { Text(tr("Cerca ancora")) }
             }
             if (!searching && found.isEmpty()) {
-                Text("Nessun server trovato in automatico. Succede con Tailscale o reti diverse: scrivi l'indirizzo qui sotto.", fontSize = 15.sp, color = Secondary)
+                Text(tr("Nessun server trovato in automatico. Succede con Tailscale o reti diverse: scrivi l'indirizzo qui sotto."), fontSize = 15.sp, color = Secondary)
             }
             found.forEach { server ->
                 Row(
@@ -305,10 +306,10 @@ private fun ServerStep(address: String, setAddress: (String) -> Unit, onBack: ()
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Indirizzo", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-            OnboardingField(address, setAddress, "es. 192.168.1.5:8096", Icons.Filled.Link,
+            Text(tr("Indirizzo"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            OnboardingField(address, setAddress, tr("es. 192.168.1.5:8096"), Icons.Filled.Link,
                 KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go, autoCorrectEnabled = false), onDone = { check() })
-            Text("Quello che usi per aprire Jellyfin nel browser. Con Tailscale usa l'indirizzo del server che inizia con 100. oppure il suo nome MagicDNS.", fontSize = 13.sp, color = Secondary)
+            Text(tr("Quello che usi per aprire Jellyfin nel browser. Con Tailscale usa l'indirizzo del server che inizia con 100. oppure il suo nome MagicDNS."), fontSize = 13.sp, color = Secondary)
         }
         errorMessage?.let { ErrorNote(it) }
     }
@@ -344,8 +345,8 @@ private fun AccountStep(address: String, serverName: String?, away: Boolean, onB
     LaunchedEffect(Unit) { runCatching { if (username.isEmpty()) userFocus.requestFocus() else passwordFocus.requestFocus() } }
 
     OnboardingPage(
-        "Accedi", "Usa il tuo account di ${serverName ?: "Jellyfin"}. Ognuno in famiglia può avere il proprio.",
-        "Accedi", isWorking, username.isNotEmpty(), onBack, { signIn() }, showsLogo = false,
+        tr("Accedi"), tr("Usa il tuo account di %s. Ognuno in famiglia può avere il proprio.", serverName ?: "Jellyfin"),
+        tr("Accedi"), isWorking, username.isNotEmpty(), onBack, { signIn() }, showsLogo = false,
     ) {
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.06f)).padding(14.dp),
@@ -354,14 +355,14 @@ private fun AccountStep(address: String, serverName: String?, away: Boolean, onB
             Icon(Icons.Filled.Dns, null, tint = Jade)
             Column(Modifier.weight(1f)) {
                 Text(serverName ?: if (away) "Jellyfin" else address, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                if (away) Text("Tramite Jade-Server", fontSize = 12.sp, color = Secondary)
+                if (away) Text(tr("Tramite Jade-Server"), fontSize = 12.sp, color = Secondary)
             }
             Icon(Icons.Filled.CheckCircle, null, tint = StatusGreen)
         }
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            OnboardingField(username, { username = it }, "Nome utente", Icons.Filled.Person,
+            OnboardingField(username, { username = it }, tr("Nome utente"), Icons.Filled.Person,
                 KeyboardOptions(imeAction = ImeAction.Next, autoCorrectEnabled = false), onDone = { passwordFocus.requestFocus() }, modifier = Modifier.focusRequester(userFocus))
-            OnboardingField(password, { password = it }, "Password", Icons.Filled.Key,
+            OnboardingField(password, { password = it }, tr("Password"), Icons.Filled.Key,
                 KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Go), onDone = { signIn() }, password = true, modifier = Modifier.focusRequester(passwordFocus))
         }
         errorMessage?.let { ErrorNote(it) }
@@ -373,12 +374,12 @@ private fun AccountStep(address: String, serverName: String?, away: Boolean, onB
 private fun ChoiceStep(onBack: () -> Unit, next: (jadeServer: Boolean) -> Unit) {
     var jadeServer by rememberSaveable { mutableStateOf(false) }
     OnboardingPage(
-        "Come ti colleghi?", "Jade usa il tuo Jellyfin. Se hai anche Jade-Server puoi configurare tutto da qualunque rete, anche fuori casa.",
-        "Continua", false, true, onBack, { next(jadeServer) },
+        tr("Come ti colleghi?"), tr("Jade usa il tuo Jellyfin. Se hai anche Jade-Server puoi configurare tutto da qualunque rete, anche fuori casa."),
+        tr("Continua"), false, true, onBack, { next(jadeServer) },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            ChoiceCard("Jellyfin", "Lo cerco sulla rete Wi-Fi di casa, oppure scrivi tu l'indirizzo.", Icons.Filled.Dns, !jadeServer) { jadeServer = false }
-            ChoiceCard("Ho Jade-Server", "Inquadri il QR o incolli il codice della sua pagina :8484/pair. Funziona anche fuori casa.", Icons.Filled.QrCodeScanner, jadeServer) { jadeServer = true }
+            ChoiceCard("Jellyfin", tr("Lo cerco sulla rete Wi-Fi di casa, oppure scrivi tu l'indirizzo."), Icons.Filled.Dns, !jadeServer) { jadeServer = false }
+            ChoiceCard(tr("Ho Jade-Server"), tr("Inquadri il QR o incolli il codice della sua pagina :8484/pair. Funziona anche fuori casa."), Icons.Filled.QrCodeScanner, jadeServer) { jadeServer = true }
         }
     }
 }
@@ -419,7 +420,7 @@ private fun PairStep(onBack: () -> Unit, next: (String) -> Unit) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                errorMessage = (e as? JellyfinError)?.italian ?: pairingMessage(e)
+                errorMessage = (e as? JellyfinError)?.localized ?: pairingMessage(e)
             } finally {
                 working = false
             }
@@ -436,8 +437,8 @@ private fun PairStep(onBack: () -> Unit, next: (String) -> Unit) {
 
     val invite = JadeBridge.PairInvite.parse(code)
     OnboardingPage(
-        "Jade-Server", "Sul computer apri la pagina di Jade-Server (l'indirizzo del NAS con :8484/pair alla fine) e premi Abbina un telefono.",
-        "Abbina con il codice", working, invite != null, onBack, { invite?.let(::pair) },
+        "Jade-Server", tr("Sul computer apri la pagina di Jade-Server (l'indirizzo del NAS con :8484/pair alla fine) e premi Abbina un telefono."),
+        tr("Abbina con il codice"), working, invite != null, onBack, { invite?.let(::pair) },
     ) {
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(TileFill)
@@ -445,14 +446,14 @@ private fun PairStep(onBack: () -> Unit, next: (String) -> Unit) {
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Icon(Icons.Filled.QrCodeScanner, null, tint = Jade, modifier = Modifier.size(28.dp))
-            Text("Scansiona il QR", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text(tr("Scansiona il QR"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             Icon(Icons.Filled.ArrowCircleRight, null, tint = Jade, modifier = Modifier.size(28.dp))
         }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Oppure incolla il codice", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-            OnboardingField(code, { code = it }, "Copia il codice dalla pagina", Icons.Filled.ContentPaste,
+            Text(tr("Oppure incolla il codice"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            OnboardingField(code, { code = it }, tr("Copia il codice dalla pagina"), Icons.Filled.ContentPaste,
                 KeyboardOptions(imeAction = ImeAction.Go, autoCorrectEnabled = false), onDone = { invite?.let(::pair) })
-            Text("Il QR e il codice valgono 10 minuti e per un solo telefono. Jade-Server deve essere alla 1.6 o più nuovo.", fontSize = 13.sp, color = Secondary)
+            Text(tr("Il QR e il codice valgono 10 minuti e per un solo telefono. Jade-Server deve essere alla 1.6 o più nuovo."), fontSize = 13.sp, color = Secondary)
         }
         errorMessage?.let { ErrorNote(it) }
     }

@@ -32,6 +32,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import me.paluello.jade.core.http.OkHttpTransport
+import me.paluello.jade.core.i18n.tr
 import me.paluello.jade.core.jellyfin.JellyfinSession
 import me.paluello.jade.core.jellyfin.JellyfinUrls
 import me.paluello.jade.core.logic.PlaybackFormats
@@ -196,7 +197,7 @@ class PlayerModel(private val context: Context, private val settings: Settings) 
 
         override fun onPlayerError(error: PlaybackException) {
             if (exo.playWhenReady && reopen()) return
-            playbackError = if (isLocal) "Il file scaricato non si apre." else "Non riesco a riprodurre questo brano."
+            playbackError = if (isLocal) tr("Il file scaricato non si apre.") else tr("Non riesco a riprodurre questo brano.")
             isPlaying = false
         }
     }
@@ -496,7 +497,7 @@ class PlayerModel(private val context: Context, private val settings: Settings) 
         if (quietLooks >= 20) {
             quietLooks = 0
             watchedBuffer = -1
-            if (!reopen()) playbackError = "La musica non arriva: controlla la connessione."
+            if (!reopen()) playbackError = tr("La musica non arriva: controlla la connessione.")
         }
     }
 

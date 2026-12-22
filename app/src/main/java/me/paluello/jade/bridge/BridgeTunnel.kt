@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import me.paluello.jade.core.i18n.tr
 import me.paluello.jade.core.server.BridgeInfo
 import me.paluello.jade.core.server.JadeBridge
 import me.paluello.jade.core.server.JadeServerError
@@ -28,7 +29,7 @@ import java.net.Socket
 
 /** How the phone reaches Jade-Server right now. */
 data class BridgePath(val isRelay: Boolean, val rttMs: Int) {
-    val text: String get() = (if (isRelay) "tramite relay" else "diretto") + ", $rttMs ms"
+    val text: String get() = (if (isRelay) tr("tramite relay") else tr("diretto")) + ", $rttMs ms"
 }
 
 /**
@@ -77,7 +78,7 @@ class BridgeTunnel(private val info: BridgeInfo, private val relay: String?) {
         } catch (e: CancellationException) {
             client.close(); throw e
         } catch (e: Exception) {
-            onProblem("Non raggiungo Jade-Server: ${e.message ?: "errore"}")
+            onProblem(tr("Non raggiungo Jade-Server: %s", e.message ?: tr("errore")))
             client.close()
             return
         }
@@ -98,7 +99,7 @@ class BridgeTunnel(private val info: BridgeInfo, private val relay: String?) {
                 parsed = JadeBridge.reply(buffer)
             }
             if (!parsed.first.ok) {
-                onProblem(parsed.first.message ?: "Jade-Server ha rifiutato il collegamento.")
+                onProblem(parsed.first.message ?: tr("Jade-Server ha rifiutato il collegamento."))
                 client.close()
                 return
             }
@@ -106,7 +107,7 @@ class BridgeTunnel(private val info: BridgeInfo, private val relay: String?) {
         } catch (e: CancellationException) {
             client.close(); throw e
         } catch (_: Exception) {
-            onProblem("Il collegamento con casa si è interrotto.")
+            onProblem(tr("Il collegamento con casa si è interrotto."))
             client.close()
             return
         }

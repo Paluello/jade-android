@@ -19,6 +19,7 @@ import kotlinx.coroutines.withContext
 import me.paluello.jade.JadeApp
 import me.paluello.jade.R
 import me.paluello.jade.core.http.OkHttpTransport
+import me.paluello.jade.core.i18n.tr
 import me.paluello.jade.core.jellyfin.JellyfinUrls
 import me.paluello.jade.core.logic.DownloadNaming
 import me.paluello.jade.data.Download
@@ -71,8 +72,8 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         try {
             val result = withContext(Dispatchers.IO) {
                 call.execute().use { response ->
-                    if (!response.isSuccessful) return@withContext Outcome.Failed("Il server ha risposto ${response.code}")
-                    val body = response.body ?: return@withContext Outcome.Failed("Risposta vuota")
+                    if (!response.isSuccessful) return@withContext Outcome.Failed(tr("Il server ha risposto %s", response.code))
+                    val body = response.body ?: return@withContext Outcome.Failed(tr("Risposta vuota"))
                     val suggested = DownloadNaming.fromContentDisposition(response.header("Content-Disposition"))
                     val name = DownloadNaming.fileName(trackId, suggested, container)
                     val total = body.contentLength()
@@ -101,7 +102,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
                     }
                     val destination = File(manager.folder, name)
                     destination.delete()
-                    if (!partial.renameTo(destination)) return@withContext Outcome.Failed("Non riesco a salvare il file")
+                    if (!partial.renameTo(destination)) return@withContext Outcome.Failed(tr("Non riesco a salvare il file"))
                     Outcome.Done(name, destination.length())
                 }
             }
@@ -137,12 +138,12 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
     private fun foregroundInfo(count: Int): ForegroundInfo {
         val manager = applicationContext.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            manager.createNotificationChannel(NotificationChannel(CHANNEL, "Download", NotificationManager.IMPORTANCE_LOW))
+            manager.createNotificationChannel(NotificationChannel(CHANNEL, tr("Download"), NotificationManager.IMPORTANCE_LOW))
         }
         val notification = NotificationCompat.Builder(applicationContext, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("Jade sta scaricando")
-            .setContentText(if (count == 1) "1 brano" else "$count brani")
+            .setContentTitle(tr("Jade sta scaricando"))
+            .setContentText(if (count == 1) tr("1 brano") else tr("%s brani", count))
             .setOngoing(true)
             .setSilent(true)
             .build()

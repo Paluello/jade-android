@@ -69,6 +69,8 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import me.paluello.jade.core.i18n.tr
+import me.paluello.jade.core.i18n.trKey
 import me.paluello.jade.core.logic.Format
 import me.paluello.jade.core.server.AlbumRequest
 import me.paluello.jade.core.server.AlbumRequest.State
@@ -97,19 +99,19 @@ import java.time.Instant
 
 object RequestText {
     fun failure(code: String?) = when (code) {
-        "no_results" -> "Nessuna copia trovata"
-        "download_failed" -> "Download non riuscito"
-        "verification_failed" -> "I file non corrispondono all'album"
-        "already_exists" -> "Una cartella con questo nome è già in libreria"
-        "already_in_library" -> "Ce l'hai già in libreria: non ho scaricato niente"
-        "import_failed" -> "Non sono riuscito a metterlo in libreria"
-        "copies_exhausted" -> "Nessuno l'ha mandato"
-        "peer_offline" -> "Chi lo condivide è offline"
-        "peer_rejected", "peer_refused" -> "Chi lo condivide ha rifiutato"
-        "peer_queue_too_long" -> "Chi lo condivide non l'ha mai mandato"
-        "download_stalled" -> "Il download si è fermato"
-        "download_lost" -> "slskd ha perso il download"
-        else -> "Non riuscito"
+        "no_results" -> tr("Nessuna copia trovata")
+        "download_failed" -> tr("Download non riuscito")
+        "verification_failed" -> tr("I file non corrispondono all'album")
+        "already_exists" -> tr("Una cartella con questo nome è già in libreria")
+        "already_in_library" -> tr("Ce l'hai già in libreria: non ho scaricato niente")
+        "import_failed" -> tr("Non sono riuscito a metterlo in libreria")
+        "copies_exhausted" -> tr("Nessuno l'ha mandato")
+        "peer_offline" -> tr("Chi lo condivide è offline")
+        "peer_rejected", "peer_refused" -> tr("Chi lo condivide ha rifiutato")
+        "peer_queue_too_long" -> tr("Chi lo condivide non l'ha mai mandato")
+        "download_stalled" -> tr("Il download si è fermato")
+        "download_lost" -> tr("slskd ha perso il download")
+        else -> tr("Non riuscito")
     }
 
     fun time(date: Instant?): String =
@@ -117,134 +119,133 @@ object RequestText {
 
     /** Why a copy was dropped, in a few words ("offline", "ha rifiutato"). */
     fun copyProblem(code: String?): String? = when (code) {
-        "peer_offline" -> "offline"
-        "peer_rejected" -> "ha rifiutato"
-        "peer_refused" -> "non ha accettato la richiesta"
-        "peer_queue_too_long" -> "non l'ha mai mandata"
-        "download_stalled" -> "si è fermata"
-        "download_failed" -> "non riuscita"
-        "download_lost" -> "persa da slskd"
-        "verification_failed", "wrong_tracks", "wrong_durations" -> "file sbagliati"
-        "changed_by_you" -> "cambiata da te"
-        "same_user" -> "stesso utente di una copia non riuscita"
+        "peer_offline" -> tr("offline")
+        "peer_rejected" -> tr("ha rifiutato")
+        "peer_refused" -> tr("non ha accettato la richiesta")
+        "peer_queue_too_long" -> tr("non l'ha mai mandata")
+        "download_stalled" -> tr("si è fermata")
+        "download_failed" -> tr("non riuscita")
+        "download_lost" -> tr("persa da slskd")
+        "verification_failed", "wrong_tracks", "wrong_durations" -> tr("file sbagliati")
+        "changed_by_you" -> tr("cambiata da te")
+        "same_user" -> tr("stesso utente di una copia non riuscita")
         null -> null
-        else -> "non riuscita"
+        else -> tr("non riuscita")
     }
 
     fun copyStatus(copy: RequestCandidate, current: Int?): String? {
-        if (copy.id == current) return "in uso"
+        if (copy.id == current) return tr("in uso")
         return when (copy.status) {
-            "rejected" -> "scartata da te"
-            "failed", "tried" -> copyProblem(copy.problem) ?: "provata"
+            "rejected" -> tr("scartata da te")
+            "failed", "tried" -> copyProblem(copy.problem) ?: tr("provata")
             else -> copyProblem(copy.problem)
         }
     }
 
     /** "posto libero", "37 in coda": whether the copy can arrive soon. */
     fun availability(copy: RequestCandidate): String? = when {
-        copy.freeSlot == true -> "posto libero"
-        (copy.queueLength ?: 0) > 0 -> "${copy.queueLength} in coda"
+        copy.freeSlot == true -> tr("posto libero")
+        (copy.queueLength ?: 0) > 0 -> tr("%s in coda", copy.queueLength)
         else -> null
     }
 
     /** The headline and one sentence for a request that needs you, by error code. */
     fun needsYou(r: AlbumRequest): Pair<String, String> = when (r.errorCode) {
-        "no_results" -> "Nessuna copia trovata" to "Ho cercato anche con meno parole. Puoi riprovare più tardi: chi condivide non è sempre collegato."
+        "no_results" -> tr("Nessuna copia trovata") to tr("Ho cercato anche con meno parole. Puoi riprovare più tardi: chi condivide non è sempre collegato.")
         "copies_exhausted" -> {
-            val tried = r.attempts?.let { "Ho provato $it copie" } ?: "Ho provato tutte le copie buone"
-            "Nessuno l'ha mandato" to "$tried e nessuna è arrivata. Scegline un'altra qui sotto o cerca di nuovo."
+            val tried = r.attempts?.let { tr("Ho provato %s copie", it) } ?: tr("Ho provato tutte le copie buone")
+            tr("Nessuno l'ha mandato") to tr("%s e nessuna è arrivata. Scegline un'altra qui sotto o cerca di nuovo.", tried)
         }
-        null -> "Scegli tu la copia" to "Nessuna copia era sicuramente giusta. Scegline una qui sotto."
-        else -> "Serve te" to "Le copie sicure non sono andate. Scegline un'altra qui sotto o cerca di nuovo."
+        null -> tr("Scegli tu la copia") to tr("Nessuna copia era sicuramente giusta. Scegline una qui sotto.")
+        else -> tr("Serve te") to tr("Le copie sicure non sono andate. Scegline un'altra qui sotto o cerca di nuovo.")
     }
 
     /** While downloading: what the server waits for, or null when files are arriving. */
     fun waiting(r: AlbumRequest): Pair<String, String>? {
         val wait = r.wait ?: return null
         if (wait.isService) {
-            val what = if (wait.service == "soulseek") "Soulseek non è collegato" else "slskd non risponde"
-            return "In attesa di Soulseek" to "$what. La richiesta aspetta senza perdere tempo e riparte da sola."
+            val what = if (wait.service == "soulseek") tr("Soulseek non è collegato") else tr("slskd non risponde")
+            return tr("In attesa di Soulseek") to tr("%s. La richiesta aspetta senza perdere tempo e riparte da sola.", what)
         }
         if (wait.isRemoteQueue) {
-            val user = wait.username ?: "chi lo condivide"
-            val place = wait.place?.let { ", al ${it}° posto" } ?: ""
-            val deadline = wait.giveUpDate?.let { " Se non parte entro le ${time(it)} provo un'altra copia." } ?: ""
-            return "In coda da $user" to "$user ti ha messo in coda$place.$deadline"
+            val user = wait.username ?: tr("chi lo condivide")
+            val place = wait.place?.let { tr(", al %s° posto", it) } ?: ""
+            val deadline = wait.giveUpDate?.let { tr(" Se non parte entro le %s provo un'altra copia.", time(it)) } ?: ""
+            return tr("In coda da %s", user) to tr("%s ti ha messo in coda%s.%s", user, place, deadline)
         }
         return null
     }
 
     /** One line of the story. */
     fun event(e: RequestEvent): String {
-        val user = e.data["username"] ?: "chi lo condivide"
+        val user = e.data["username"] ?: tr("chi lo condivide")
         return when (e.kind) {
             "search_started" -> {
                 val text = e.data["text"]?.let { " “$it”" } ?: ""
-                if (e.data["round"] == "2") "Cerco di nuovo con meno parole:$text" else "Cerco$text"
+                if (e.data["round"] == "2") tr("Cerco di nuovo con meno parole:%s", text) else tr("Cerco%s", text)
             }
             "search_done" -> {
                 val found = e.data["found"]?.toIntOrNull() ?: 0
                 val sure = e.data["auto"]?.toIntOrNull() ?: 0
                 when {
-                    found == 0 -> "Nessuna copia trovata"
-                    found == 1 -> "Trovata 1 copia" + if (sure == 1) ", sicura" else ""
-                    else -> "Trovate $found copie, $sure sicure"
+                    found == 0 -> tr("Nessuna copia trovata")
+                    found == 1 -> tr("Trovata 1 copia") + if (sure == 1) tr(", sicura") else ""
+                    else -> tr("Trovate %s copie, %s sicure", found, sure)
                 }
             }
             "copy_chosen" -> when {
-                e.data["byYou"] == "true" -> if (e.data["source"] == "import") "Hai scelto la copia nella cartella di importazione" else "Hai scelto la copia di $user"
-                e.data["source"] == "import" -> "Uso la copia nella cartella di importazione"
-                else -> "Scelgo la copia di $user" + when {
-                    e.data["freeSlot"] == "true" -> " (ha un posto libero)"
-                    e.data["queue"] != null && e.data["queue"] != "0" -> " (${e.data["queue"]} in coda)"
+                e.data["byYou"] == "true" -> if (e.data["source"] == "import") tr("Hai scelto la copia nella cartella di importazione") else tr("Hai scelto la copia di %s", user)
+                e.data["source"] == "import" -> tr("Uso la copia nella cartella di importazione")
+                else -> tr("Scelgo la copia di %s", user) + when {
+                    e.data["freeSlot"] == "true" -> tr(" (ha un posto libero)")
+                    e.data["queue"] != null && e.data["queue"] != "0" -> tr(" (%s in coda)", e.data["queue"])
                     else -> ""
                 }
             }
-            "download_requested" -> "Chiedo l'album a $user"
-            "waiting_queue" -> e.data["place"]?.let { "$user mi ha messo in coda, al ${it}° posto" } ?: "$user mi ha messo in coda"
-            "download_started" -> "$user ha iniziato a mandarlo"
-            "file_retry" -> "Richiedo a $user ${e.data["file"]?.let { "“$it”" } ?: "un brano"}"
-            "requeued" -> "slskd aveva perso il download: lo richiedo a $user"
+            "download_requested" -> tr("Chiedo l'album a %s", user)
+            "waiting_queue" -> e.data["place"]?.let { tr("%s mi ha messo in coda, al %s° posto", user, it) } ?: tr("%s mi ha messo in coda", user)
+            "download_started" -> tr("%s ha iniziato a mandarlo", user)
+            "file_retry" -> tr("Richiedo a %s %s", user, e.data["file"]?.let { "“$it”" } ?: tr("un brano"))
+            "requeued" -> tr("slskd aveva perso il download: lo richiedo a %s", user)
             "copy_failed" -> {
                 val reason = e.data["reason"]?.let { " ($it)" } ?: ""
                 when (e.data["code"]) {
-                    "peer_offline" -> "$user è offline"
-                    "peer_rejected" -> "$user ha rifiutato$reason"
-                    "peer_refused" -> "$user non ha accettato la richiesta"
-                    "peer_queue_too_long" -> "$user non l'ha mandato in tempo"
-                    "download_stalled" -> "Il download da $user si è fermato"
-                    "download_lost" -> "slskd ha perso di nuovo il download da $user"
-                    "verification_failed", "wrong_tracks", "wrong_durations" -> "I file di $user non corrispondono all'album"
-                    else -> "La copia di $user non è andata"
+                    "peer_offline" -> tr("%s è offline", user)
+                    "peer_rejected" -> tr("%s ha rifiutato%s", user, reason)
+                    "peer_refused" -> tr("%s non ha accettato la richiesta", user)
+                    "peer_queue_too_long" -> tr("%s non l'ha mandato in tempo", user)
+                    "download_stalled" -> tr("Il download da %s si è fermato", user)
+                    "download_lost" -> tr("slskd ha perso di nuovo il download da %s", user)
+                    "verification_failed", "wrong_tracks", "wrong_durations" -> tr("I file di %s non corrispondono all'album", user)
+                    else -> tr("La copia di %s non è andata", user)
                 }
             }
-            "service_down" -> if (e.data["service"] == "soulseek") "Soulseek si è scollegato: aspetto" else "slskd non risponde: aspetto"
-            "service_back" -> "Soulseek è tornato, riprendo"
-            "search_lost" -> "La ricerca si è persa: ricomincio"
-            "downloaded" -> "Tutti i brani sono arrivati"
-            "needs_you" -> "Ho bisogno di te"
-            "approved" -> "Approvato"
-            "rejected" -> if (e.data["tryAnother"] == "true") "Scartato: cerco un'altra copia" else "Scartato"
-            "cancelled" -> "Annullato"
-            "retried" -> "Ricomincio da capo"
+            "service_down" -> if (e.data["service"] == "soulseek") tr("Soulseek si è scollegato: aspetto") else tr("slskd non risponde: aspetto")
+            "service_back" -> tr("Soulseek è tornato, riprendo")
+            "search_lost" -> tr("La ricerca si è persa: ricomincio")
+            "downloaded" -> tr("Tutti i brani sono arrivati")
+            "needs_you" -> tr("Ho bisogno di te")
+            "approved" -> tr("Approvato")
+            "rejected" -> if (e.data["tryAnother"] == "true") tr("Scartato: cerco un'altra copia") else tr("Scartato")
+            "cancelled" -> tr("Annullato")
+            "retried" -> tr("Ricomincio da capo")
             else -> e.kind
         }
     }
 
-    /** "2 ore fa", "3 giorni fa": like iOS RelativeDateTimeFormatter in Italian. */
+    /** "2 ore fa", "3 giorni fa": like iOS RelativeDateTimeFormatter in the app language. */
     fun relative(date: Instant?): String {
         if (date == null) return ""
         val seconds = Duration.between(date, Instant.now()).seconds
-        fun unit(n: Long, one: String, many: String) = if (n == 1L) "1 $one fa" else "$n $many fa"
         return when {
-            seconds < 0 -> "tra poco"
-            seconds < 60 -> if (seconds <= 1) "1 secondo fa" else "$seconds secondi fa"
-            seconds < 3600 -> unit(seconds / 60, "minuto", "minuti")
-            seconds < 86400 -> unit(seconds / 3600, "ora", "ore")
-            seconds < 7 * 86400 -> unit(seconds / 86400, "giorno", "giorni")
-            seconds < 30 * 86400 -> unit(seconds / (7 * 86400), "settimana", "settimane")
-            seconds < 365 * 86400 -> unit(seconds / (30 * 86400), "mese", "mesi")
-            else -> unit(seconds / (365 * 86400), "anno", "anni")
+            seconds < 0 -> tr("tra poco")
+            seconds < 60 -> if (seconds <= 1) tr("1 secondo fa") else tr("%s secondi fa", seconds)
+            seconds < 3600 -> (seconds / 60).let { if (it == 1L) tr("1 minuto fa") else tr("%s minuti fa", it) }
+            seconds < 86400 -> (seconds / 3600).let { if (it == 1L) tr("1 ora fa") else tr("%s ore fa", it) }
+            seconds < 7 * 86400 -> (seconds / 86400).let { if (it == 1L) tr("1 giorno fa") else tr("%s giorni fa", it) }
+            seconds < 30 * 86400 -> (seconds / (7 * 86400)).let { if (it == 1L) tr("1 settimana fa") else tr("%s settimane fa", it) }
+            seconds < 365 * 86400 -> (seconds / (30 * 86400)).let { if (it == 1L) tr("1 mese fa") else tr("%s mesi fa", it) }
+            else -> (seconds / (365 * 86400)).let { if (it == 1L) tr("1 anno fa") else tr("%s anni fa", it) }
         }
     }
 
@@ -257,40 +258,40 @@ object RequestText {
 
     /** One line about where the request is. */
     fun status(r: AlbumRequest): String = when (r.status) {
-        State.QUEUED -> "In coda"
-        State.SEARCHING -> "Cerco una copia"
+        State.QUEUED -> trKey("request.queued", "In coda")
+        State.SEARCHING -> tr("Cerco una copia")
         State.DOWNLOADING -> r.wait.let { w ->
             when {
-                w?.isService == true -> "Aspetto Soulseek"
-                w?.isRemoteQueue == true -> (w.username ?: "chi lo condivide").let { u -> w.place?.let { "In coda da $u · ${it}° posto" } ?: "In coda da $u" }
-                else -> downloadCounts(r)?.let { "Download · ${it[0]} di ${it[1]} brani" } ?: "Download in attesa"
+                w?.isService == true -> tr("Aspetto Soulseek")
+                w?.isRemoteQueue == true -> (w.username ?: tr("chi lo condivide")).let { u -> w.place?.let { tr("In coda da %s · %s° posto", u, it) } ?: tr("In coda da %s", u) }
+                else -> downloadCounts(r)?.let { tr("Download · %s di %s brani", it[0], it[1]) } ?: tr("Download in attesa")
             }
         }
-        State.VERIFYING -> "Controllo i file"
-        State.IMPORTING -> "Lo metto in libreria"
-        State.REFRESHING -> "Aggiorno Jellyfin"
+        State.VERIFYING -> tr("Controllo i file")
+        State.IMPORTING -> tr("Lo metto in libreria")
+        State.REFRESHING -> tr("Aggiorno Jellyfin")
         State.NEEDS_PICK -> needsYou(r).first
-        State.AWAITING_APPROVAL -> "Arrivato ${relative(r.finishedDate)}"
-        State.APPROVED -> "Approvato ${relative(r.finishedDate)}"
-        State.REJECTED -> "Scartato ${relative(r.finishedDate)}" + (r.rejectReason?.let { ": $it" } ?: "")
+        State.AWAITING_APPROVAL -> tr("Arrivato %s", relative(r.finishedDate))
+        State.APPROVED -> tr("Approvato %s", relative(r.finishedDate))
+        State.REJECTED -> tr("Scartato %s", relative(r.finishedDate)) + (r.rejectReason?.let { ": $it" } ?: "")
         State.FAILED -> failure(r.errorCode)
-        State.CANCELLED -> "Annullato"
+        State.CANCELLED -> tr("Annullato")
         State.UNKNOWN -> r.state
     }
 
     fun title(r: AlbumRequest): String = when (r.status) {
-        State.QUEUED -> "In coda"
-        State.SEARCHING -> "Cerco una copia"
+        State.QUEUED -> trKey("request.queued", "In coda")
+        State.SEARCHING -> tr("Cerco una copia")
         State.NEEDS_PICK -> needsYou(r).first
-        State.DOWNLOADING -> waiting(r)?.first ?: "Download in corso"
-        State.VERIFYING -> "Controllo i file"
-        State.IMPORTING -> "Lo metto in libreria"
-        State.REFRESHING -> "Aggiorno Jellyfin"
-        State.AWAITING_APPROVAL -> "Da controllare"
-        State.APPROVED -> "Approvato"
-        State.REJECTED -> "Scartato"
+        State.DOWNLOADING -> waiting(r)?.first ?: tr("Download in corso")
+        State.VERIFYING -> tr("Controllo i file")
+        State.IMPORTING -> tr("Lo metto in libreria")
+        State.REFRESHING -> tr("Aggiorno Jellyfin")
+        State.AWAITING_APPROVAL -> tr("Da controllare")
+        State.APPROVED -> tr("Approvato")
+        State.REJECTED -> tr("Scartato")
         State.FAILED -> failure(r.errorCode)
-        State.CANCELLED -> "Annullato"
+        State.CANCELLED -> tr("Annullato")
         State.UNKNOWN -> r.state
     }
 
@@ -298,16 +299,16 @@ object RequestText {
         val whenText = relative(r.finishedDate)
         val capitalized = whenText.replaceFirstChar { it.uppercase() }
         return when (r.status) {
-            State.QUEUED -> "Parte appena si libera un posto: ne scarico due alla volta."
-            State.SEARCHING -> "Di solito ci vuole meno di un minuto."
+            State.QUEUED -> tr("Parte appena si libera un posto: ne scarico due alla volta.")
+            State.SEARCHING -> tr("Di solito ci vuole meno di un minuto.")
             State.NEEDS_PICK -> needsYou(r).second
-            State.DOWNLOADING -> waiting(r)?.second ?: downloadCounts(r)?.let { "${it[0]} di ${it[1]} brani arrivati." } ?: "Aspetto che chi lo condivide inizi a mandarlo."
-            State.VERIFYING -> "Brani, durate e formato."
-            State.IMPORTING -> "Scrivo i tag e la copertina."
-            State.REFRESHING -> "Gli chiedo di leggere la cartella nuova."
-            State.AWAITING_APPROVAL -> "Arrivato $whenText. Ascoltalo e dimmi se va bene."
-            State.APPROVED -> "$capitalized. Resta nella tua libreria."
-            State.REJECTED -> "$capitalized.${r.rejectReason?.let { " Motivo: $it." } ?: ""} È nel cestino del server per 30 giorni."
+            State.DOWNLOADING -> waiting(r)?.second ?: downloadCounts(r)?.let { tr("%s di %s brani arrivati.", it[0], it[1]) } ?: tr("Aspetto che chi lo condivide inizi a mandarlo.")
+            State.VERIFYING -> tr("Brani, durate e formato.")
+            State.IMPORTING -> tr("Scrivo i tag e la copertina.")
+            State.REFRESHING -> tr("Gli chiedo di leggere la cartella nuova.")
+            State.AWAITING_APPROVAL -> tr("Arrivato %s. Ascoltalo e dimmi se va bene.", whenText)
+            State.APPROVED -> tr("%s. Resta nella tua libreria.", capitalized)
+            State.REJECTED -> tr("%s.%s È nel cestino del server per 30 giorni.", capitalized, r.rejectReason?.let { tr(" Motivo: %s.", it) } ?: "")
             State.FAILED -> r.errorMessage
             State.CANCELLED, State.UNKNOWN -> null
         }
@@ -382,14 +383,14 @@ fun RequestsScreen() {
     val inProgress = requests.filter { it.isWorking || it.status == State.NEEDS_PICK }
     val history = requests.filter { it.status in setOf(State.APPROVED, State.REJECTED, State.FAILED, State.CANCELLED) }
 
-    Page("Richieste") { padding ->
+    Page(tr("Richieste")) { padding ->
         PullToRefreshBox(refreshing, onRefresh = { scope.launch { refreshing = true; load(); refreshing = false } }, Modifier.padding(padding).fillMaxSize()) {
             LazyColumn(Modifier.fillMaxSize()) {
                 when {
-                    !server.isConnected -> item { EmptyState("Jade-Server non collegato", Icons.Filled.Storage, "Collegalo da Impostazioni per cercare e richiedere album.") }
+                    !server.isConnected -> item { EmptyState(tr("Jade-Server non collegato"), Icons.Filled.Storage, tr("Collegalo da Impostazioni per cercare e richiedere album.")) }
                     isLoading && requests.isEmpty() -> item { Loading() }
-                    error != null && requests.isEmpty() -> item { EmptyState("Richieste non disponibili", Icons.Filled.Error, error) }
-                    requests.isEmpty() -> item { EmptyState("Nessuna richiesta", Icons.Filled.Search, "Cerca un album che non hai e tocca “Cerca online”.") }
+                    error != null && requests.isEmpty() -> item { EmptyState(tr("Richieste non disponibili"), Icons.Filled.Error, error) }
+                    requests.isEmpty() -> item { EmptyState(tr("Nessuna richiesta"), Icons.Filled.Search, tr("Cerca un album che non hai e tocca “Cerca online”.")) }
                     else -> {
                         serverProblem?.let { problem ->
                             item(key = "problem") {
@@ -401,7 +402,7 @@ fun RequestsScreen() {
                                 }
                             }
                         }
-                        for ((title, list, highlighted) in listOf(Triple("Da controllare", toCheck, true), Triple("In corso", inProgress, false), Triple("Storico", history, false))) {
+                        for ((title, list, highlighted) in listOf(Triple(tr("Da controllare"), toCheck, true), Triple(tr("In corso"), inProgress, false), Triple(tr("Storico"), history, false))) {
                             if (list.isEmpty()) continue
                             item(key = "h$title") {
                                 Text(
@@ -430,9 +431,9 @@ fun RequestRow(request: AlbumRequest, onClick: () -> Unit) {
             if (request.status == State.DOWNLOADING && p != null) LinearProgressIndicator(progress = { p.toFloat() }, modifier = Modifier.fillMaxWidth(), color = Jade)
         }
         when (request.status) {
-            State.NEEDS_PICK -> Pill(if (request.errorCode == null) "Scegli" else "Serve te", Jade, Jade.copy(alpha = 0.15f))
-            State.APPROVED -> Icon(Icons.Filled.Check, "Approvato", tint = StatusGreen)
-            State.REJECTED, State.FAILED -> Icon(Icons.Filled.Close, "Non riuscito", tint = StatusOrange)
+            State.NEEDS_PICK -> Pill(if (request.errorCode == null) tr("Scegli") else tr("Serve te"), Jade, Jade.copy(alpha = 0.15f))
+            State.APPROVED -> Icon(Icons.Filled.Check, tr("Approvato"), tint = StatusGreen)
+            State.REJECTED, State.FAILED -> Icon(Icons.Filled.Close, tr("Non riuscito"), tint = StatusOrange)
             else -> {}
         }
     }
@@ -488,11 +489,11 @@ fun RequestDetailScreen(id: Int) {
         }
     }
 
-    Page(request?.title ?: "Richiesta") { padding ->
+    Page(request?.title ?: tr("Richiesta")) { padding ->
         val r = request
         LazyColumn(Modifier.padding(padding).fillMaxSize()) {
             if (r == null) {
-                item { if (error != null) EmptyState("Richiesta non disponibile", Icons.Filled.Error, error) else Loading() }
+                item { if (error != null) EmptyState(tr("Richiesta non disponibile"), Icons.Filled.Error, error) else Loading() }
                 return@LazyColumn
             }
             item {
@@ -500,15 +501,15 @@ fun RequestDetailScreen(id: Int) {
                     RemoteCover(r.coverUrl, r.releaseGroupId, Modifier.size(110.dp), cornerRadius = 10.dp)
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (r.status == State.AWAITING_APPROVAL) {
-                            Text("DA CONTROLLARE", color = Jade, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                            Text(tr("DA CONTROLLARE"), color = Jade, fontSize = 11.sp, fontWeight = FontWeight.Bold,
                                 modifier = Modifier.clip(CircleShape).background(Jade.copy(alpha = 0.15f)).padding(horizontal = 8.dp, vertical = 3.dp))
                         }
                         Text(r.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         Text(r.artist)
-                        Text(listOfNotNull(r.year?.toString(), r.source?.format?.uppercase(), "${r.trackCount} brani").joinToString(" · "),
+                        Text(listOfNotNull(r.year?.toString(), r.source?.format?.uppercase(), tr("%s brani", r.trackCount)).joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall, color = Secondary)
                         val name = r.user.name
-                        if (r.user.id != server.link?.user?.id && name != null) Text("Chiesto da $name", style = MaterialTheme.typography.bodySmall, color = Secondary)
+                        if (r.user.id != server.link?.user?.id && name != null) Text(tr("Chiesto da %s", name), style = MaterialTheme.typography.bodySmall, color = Secondary)
                     }
                 }
             }
@@ -518,7 +519,7 @@ fun RequestDetailScreen(id: Int) {
                     if (r.status !in setOf(State.FAILED, State.CANCELLED, State.REJECTED)) Steps(r)
                     r.source?.let { s ->
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Copia scelta", style = MaterialTheme.typography.bodySmall, color = Secondary)
+                            Text(tr("Copia scelta"), style = MaterialTheme.typography.bodySmall, color = Secondary)
                             Text(s.folder, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
                             Text("${s.origin} · ${s.format.uppercase()}", style = MaterialTheme.typography.bodySmall, color = Secondary)
                         }
@@ -530,30 +531,30 @@ fun RequestDetailScreen(id: Int) {
                     val album = libraryAlbum
                     when (r.status) {
                         State.AWAITING_APPROVAL -> {
-                            if (album != null) FormButton("Apri e ascolta", Icons.Filled.PlayCircle, enabled = !isActing) { navigator.push(Route.AlbumPage(album)) }
-                            else FormButton("Cercalo nella libreria", Icons.Filled.Refresh, enabled = !isActing) { model.syncInBackground(); scope.launch { findInLibrary(r) } }
-                            FormButton("Va bene, tienilo", Icons.Filled.Check, enabled = !isActing) { act { it.approve(r.id) } }
-                            FormButton("Non va bene…", Icons.Filled.Close, destructive = true, enabled = !isActing) { asksReject = true }
+                            if (album != null) FormButton(tr("Apri e ascolta"), Icons.Filled.PlayCircle, enabled = !isActing) { navigator.push(Route.AlbumPage(album)) }
+                            else FormButton(tr("Cercalo nella libreria"), Icons.Filled.Refresh, enabled = !isActing) { model.syncInBackground(); scope.launch { findInLibrary(r) } }
+                            FormButton(tr("Va bene, tienilo"), Icons.Filled.Check, enabled = !isActing) { act { it.approve(r.id) } }
+                            FormButton(tr("Non va bene…"), Icons.Filled.Close, destructive = true, enabled = !isActing) { asksReject = true }
                         }
                         State.FAILED -> if (r.errorCode == "already_in_library") {
-                            FormButton("Scarica comunque", Icons.Filled.Download, enabled = !isActing) { act { it.retry(r.id) } }
+                            FormButton(tr("Scarica comunque"), Icons.Filled.Download, enabled = !isActing) { act { it.retry(r.id) } }
                         } else {
-                            FormButton("Riprova", Icons.Filled.Refresh, enabled = !isActing) { act { it.retry(r.id) } }
+                            FormButton(tr("Riprova"), Icons.Filled.Refresh, enabled = !isActing) { act { it.retry(r.id) } }
                         }
-                        State.REJECTED, State.CANCELLED -> FormButton("Riprova", Icons.Filled.Refresh, enabled = !isActing) { act { it.retry(r.id) } }
+                        State.REJECTED, State.CANCELLED -> FormButton(tr("Riprova"), Icons.Filled.Refresh, enabled = !isActing) { act { it.retry(r.id) } }
                         State.DOWNLOADING -> {
                             if (r.source?.source != "import" && r.copies != null) {
-                                FormButton(if (showsCopies) "Nascondi le copie" else "Cambia copia", Icons.Filled.SwapHoriz, enabled = !isActing) { showsCopies = !showsCopies }
+                                FormButton(if (showsCopies) tr("Nascondi le copie") else tr("Cambia copia"), Icons.Filled.SwapHoriz, enabled = !isActing) { showsCopies = !showsCopies }
                             }
-                            FormButton("Annulla richiesta", Icons.Filled.Close, destructive = true, enabled = !isActing) { act { it.cancel(r.id) } }
+                            FormButton(tr("Annulla richiesta"), Icons.Filled.Close, destructive = true, enabled = !isActing) { act { it.cancel(r.id) } }
                         }
                         State.NEEDS_PICK -> {
-                            FormButton("Cerca di nuovo", Icons.Filled.Search, enabled = !isActing) { act { it.retry(r.id) } }
-                            FormButton("Annulla richiesta", Icons.Filled.Close, destructive = true, enabled = !isActing) { act { it.cancel(r.id) } }
+                            FormButton(tr("Cerca di nuovo"), Icons.Filled.Search, enabled = !isActing) { act { it.retry(r.id) } }
+                            FormButton(tr("Annulla richiesta"), Icons.Filled.Close, destructive = true, enabled = !isActing) { act { it.cancel(r.id) } }
                         }
                         State.QUEUED, State.SEARCHING, State.REFRESHING, State.VERIFYING ->
-                            FormButton("Annulla richiesta", Icons.Filled.Close, destructive = true, enabled = !isActing) { act { it.cancel(r.id) } }
-                        State.APPROVED -> if (album != null) FormButton("Apri nella libreria", Icons.Filled.LibraryMusic) { navigator.push(Route.AlbumPage(album)) }
+                            FormButton(tr("Annulla richiesta"), Icons.Filled.Close, destructive = true, enabled = !isActing) { act { it.cancel(r.id) } }
+                        State.APPROVED -> if (album != null) FormButton(tr("Apri nella libreria"), Icons.Filled.LibraryMusic) { navigator.push(Route.AlbumPage(album)) }
                         State.IMPORTING, State.UNKNOWN -> {}
                     }
                     if (isActing) Loading()
@@ -564,9 +565,9 @@ fun RequestDetailScreen(id: Int) {
             if ((r.status == State.NEEDS_PICK || (r.status == State.DOWNLOADING && showsCopies)) && candidates.isNotEmpty()) item {
                 val current = if (r.status == State.DOWNLOADING) r.source?.id else null
                 FormSection(
-                    if (r.copies != null) "Copie trovate · ${candidates.size}" else "Copie trovate",
-                    if (r.status == State.DOWNLOADING) "Tocca una copia per lasciare quella in corso e passare a questa."
-                    else "Meglio una con tutti i brani e un posto libero. Puoi riprovare anche una copia non riuscita.",
+                    if (r.copies != null) tr("Copie trovate · %s", candidates.size) else tr("Copie trovate"),
+                    if (r.status == State.DOWNLOADING) tr("Tocca una copia per lasciare quella in corso e passare a questa.")
+                    else tr("Meglio una con tutti i brani e un posto libero. Puoi riprovare anche una copia non riuscita."),
                 ) {
                     candidates.forEach { c ->
                         val pickable = c.id != current && c.status in setOf("new", "failed")
@@ -578,7 +579,7 @@ fun RequestDetailScreen(id: Int) {
                                     color = if (pickable) Color.White else Secondary)
                                 Text(c.format.uppercase(), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Secondary)
                             }
-                            Text("${c.trackCount} di ${r.trackCount} brani · ${Format.bytes(c.sizeBytes)} · ${c.origin}", fontSize = 13.sp,
+                            Text(tr("%s di %s brani · %s · %s", c.trackCount, r.trackCount, Format.bytes(c.sizeBytes), c.origin), fontSize = 13.sp,
                                 color = if (c.trackCount == r.trackCount) Secondary else StatusOrange)
                             if (notes.isNotEmpty()) Text(notes.joinToString(" · "), fontSize = 13.sp, color = if (dropped) StatusOrange else Secondary)
                         }
@@ -587,7 +588,7 @@ fun RequestDetailScreen(id: Int) {
             }
             val events = r.events.orEmpty()
             if (events.isNotEmpty()) item {
-                FormSection("Cosa è successo") {
+                FormSection(tr("Cosa è successo")) {
                     events.reversed().forEach { e ->
                         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(RequestText.time(e.date), fontSize = 13.sp, color = Secondary, modifier = Modifier.width(44.dp))
@@ -598,7 +599,7 @@ fun RequestDetailScreen(id: Int) {
             }
             val tracks = r.tracks.orEmpty()
             if (tracks.isNotEmpty()) item {
-                Text("Brani", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(16.dp))
+                Text(tr("Brani"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(16.dp))
                 tracks.forEach { t ->
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
                         Text("${t.position}", color = Secondary, textAlign = TextAlign.End, modifier = Modifier.width(24.dp))
@@ -614,13 +615,13 @@ fun RequestDetailScreen(id: Int) {
     if (asksReject) {
         AlertDialog(
             onDismissRequest = { asksReject = false },
-            title = { Text("Cosa non va?") },
-            text = { Text("L'album viene tolto dalla libreria. Resta 30 giorni in un cestino sul server, nel caso cambiassi idea.") },
+            title = { Text(tr("Cosa non va?")) },
+            text = { Text(tr("L'album viene tolto dalla libreria. Resta 30 giorni in un cestino sul server, nel caso cambiassi idea.")) },
             confirmButton = {
                 Column(horizontalAlignment = Alignment.End) {
-                    TextButton(onClick = { asksReject = false; act { it.reject(id, "copia sbagliata", true) } }) { Text("Prova un'altra copia") }
-                    TextButton(onClick = { asksReject = false; act { it.reject(id, null, false) } }) { Text("Lascia perdere", color = Danger) }
-                    TextButton(onClick = { asksReject = false }) { Text("Annulla") }
+                    TextButton(onClick = { asksReject = false; act { it.reject(id, "copia sbagliata", true) } }) { Text(tr("Prova un'altra copia")) }
+                    TextButton(onClick = { asksReject = false; act { it.reject(id, null, false) } }) { Text(tr("Lascia perdere"), color = Danger) }
+                    TextButton(onClick = { asksReject = false }) { Text(tr("Annulla")) }
                 }
             },
         )
@@ -662,15 +663,15 @@ private fun Steps(r: AlbumRequest) {
     }
     val checks = r.checks
     val steps = listOf(
-        "Copia trovata" to r.source?.origin,
-        "Arrivata sul server" to null,
-        "File controllati" to (if (checks?.tracksMatch == true && checks.durationsOk == true) "Brani e durate corrispondono all'edizione" else null),
-        "Messo in libreria" to when {
-            checks?.jellyfinRefreshed == false -> "Jellyfin non ha risposto: lo troverà alla prossima scansione"
-            checks?.tagged == true -> "Tag${if (checks.cover == true) " e copertina" else ""} scritti"
+        tr("Copia trovata") to r.source?.origin,
+        tr("Arrivata sul server") to null,
+        tr("File controllati") to (if (checks?.tracksMatch == true && checks.durationsOk == true) tr("Brani e durate corrispondono all'edizione") else null),
+        tr("Messo in libreria") to when {
+            checks?.jellyfinRefreshed == false -> tr("Jellyfin non ha risposto: lo troverà alla prossima scansione")
+            checks?.tagged == true -> if (checks.cover == true) tr("Tag e copertina scritti") else tr("Tag scritti")
             else -> null
         },
-        "Approvato da te" to null,
+        tr("Approvato da te") to null,
     )
     Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
         steps.forEachIndexed { index, (title, note) ->

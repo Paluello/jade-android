@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import me.paluello.jade.core.i18n.tr
 import me.paluello.jade.core.jellyfin.ServerAddress
 import me.paluello.jade.core.logic.Format
 import me.paluello.jade.core.server.CatalogAlbum
@@ -92,7 +93,7 @@ import me.paluello.jade.ui.StatusGreen
 import me.paluello.jade.ui.TileFill
 import me.paluello.jade.ui.model
 
-const val RESPONSIBLE_USE = "Richiedi solo musica che hai il diritto di avere, come album che hai comprato o con licenza libera. Da dove arriva la decide il tuo Jade-Server, e chi lo gestisce ne è responsabile."
+val responsibleUse: String get() = tr("Richiedi solo musica che hai il diritto di avere, come album che hai comprato o con licenza libera. Da dove arriva la decide il tuo Jade-Server, e chi lo gestisce ne è responsabile.")
 
 /** The big yellow "Cerca online" card: in Search, above the library results and when there are none. */
 @Composable
@@ -103,8 +104,8 @@ fun OnlineSearchButton(query: String, onOpen: () -> Unit = {}) {
             Icon(Icons.Filled.Language, null, tint = Color.Black)
         }
         Column(Modifier.weight(1f)) {
-            Text("Cerca online", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text("Artisti, album e brani da richiedere", style = MaterialTheme.typography.bodySmall, color = Secondary, maxLines = 1)
+            Text(tr("Cerca online"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(tr("Artisti, album e brani da richiedere"), style = MaterialTheme.typography.bodySmall, color = Secondary, maxLines = 1)
         }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Secondary)
     }
@@ -114,12 +115,12 @@ fun OnlineSearchButton(query: String, onOpen: () -> Unit = {}) {
 @Composable
 fun RequestBadge(inLibrary: Boolean, isRequested: Boolean, isSending: Boolean, request: () -> Unit) {
     when {
-        inLibrary -> Pill("In libreria", Secondary, TileFill)
-        isRequested -> Pill("Richiesto", Jade, Jade.copy(alpha = 0.15f))
+        inLibrary -> Pill(tr("In libreria"), Secondary, TileFill)
+        isRequested -> Pill(tr("Richiesto"), Jade, Jade.copy(alpha = 0.15f))
         isSending -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
         else -> Button(onClick = request, colors = ButtonDefaults.buttonColors(containerColor = Jade, contentColor = Color.Black),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 0.dp), modifier = Modifier.padding(0.dp)) {
-            Text("Richiedi", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(tr("Richiedi"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -181,15 +182,15 @@ fun OnlineSearchScreen(query: String) {
         sending = sending - album.id
     }
 
-    Page("Online") { padding ->
+    Page(tr("Online")) { padding ->
         LazyColumn(Modifier.padding(padding).fillMaxSize()) {
             when {
                 isLoading -> item { Loading() }
-                error != null -> item { EmptyState("Ricerca non riuscita", Icons.Filled.Error, error) }
-                albums.isEmpty() && artists.isEmpty() && songs.isEmpty() -> item { EmptyState("Nessun risultato per “$query”", Icons.Filled.Search) }
+                error != null -> item { EmptyState(tr("Ricerca non riuscita"), Icons.Filled.Error, error) }
+                albums.isEmpty() && artists.isEmpty() && songs.isEmpty() -> item { EmptyState(tr("Nessun risultato per “%s”", query), Icons.Filled.Search) }
                 else -> {
                     if (artists.isNotEmpty()) {
-                        item { SectionHeader("Artisti") }
+                        item { SectionHeader(tr("Artisti")) }
                         items(artists, key = { "a" + it.id }) { artist ->
                             CatalogRow({ navigator.push(Route.CatalogArtistPage(artist.id, artist.name)) }) {
                                 RemoteCover(artist.imageUrl, artist.id, Modifier.size(44.dp), cornerRadius = 22.dp)
@@ -203,7 +204,7 @@ fun OnlineSearchScreen(query: String) {
                         }
                     }
                     if (songs.isNotEmpty()) {
-                        item { SectionHeader("Brani") }
+                        item { SectionHeader(tr("Brani")) }
                         items(songs.take(6), key = { "s" + it.id }) { song ->
                             CatalogRow({ navigator.push(Route.CatalogAlbumPage(song.album.id, song.album.title)) }) {
                                 RemoteCover(song.album.coverUrl, song.album.id, Modifier.size(44.dp), cornerRadius = 6.dp)
@@ -211,13 +212,13 @@ fun OnlineSearchScreen(query: String) {
                                     Text(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text("${song.artist} · ${song.album.title}", style = MaterialTheme.typography.bodySmall, color = Secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
-                                if (song.album.inLibrary == true) Icon(Icons.Filled.CheckCircle, "Album in libreria", tint = Jade)
-                                else if (song.album.isRequested) Icon(Icons.Filled.Schedule, "Album richiesto", tint = Jade)
+                                if (song.album.inLibrary == true) Icon(Icons.Filled.CheckCircle, tr("Album in libreria"), tint = Jade)
+                                else if (song.album.isRequested) Icon(Icons.Filled.Schedule, tr("Album richiesto"), tint = Jade)
                             }
                         }
                     }
                     if (albums.isNotEmpty()) {
-                        item { SectionHeader("Album") }
+                        item { SectionHeader(tr("Album")) }
                         items(albums, key = { "l" + it.id }) { album ->
                             CatalogRow({ navigator.push(Route.CatalogAlbumPage(album.id, album.title)) }) {
                                 RemoteCover(album.coverUrl, album.id, Modifier.size(56.dp), cornerRadius = 6.dp)
@@ -288,7 +289,7 @@ fun OnlineAlbumScreen(route: Route.CatalogAlbumPage) {
         val a = album
         LazyColumn(Modifier.padding(padding).fillMaxSize()) {
             if (a == null) {
-                item { if (error != null) EmptyState("Album non disponibile", Icons.Filled.Error, error) else Loading() }
+                item { if (error != null) EmptyState(tr("Album non disponibile"), Icons.Filled.Error, error) else Loading() }
                 return@LazyColumn
             }
             val edition = a.editions.firstOrNull { it.id == editionId } ?: a.defaultEdition
@@ -307,19 +308,19 @@ fun OnlineAlbumScreen(route: Route.CatalogAlbumPage) {
                     val requestId = sentRequestId ?: a.requestId
                     val found = owned
                     when {
-                        requestId != null -> FormButton("Richiesto: vedi lo stato", Icons.Filled.Schedule) { navigator.push(Route.RequestPage(requestId)) }
+                        requestId != null -> FormButton(tr("Richiesto: vedi lo stato"), Icons.Filled.Schedule) { navigator.push(Route.RequestPage(requestId)) }
                         a.inLibrary == true || found != null -> {
                             Column(Modifier.padding(16.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Filled.CheckCircle, null, tint = Secondary); Spacer(Modifier.width(10.dp)); Text("È già nella tua libreria", color = Secondary)
+                                    Icon(Icons.Filled.CheckCircle, null, tint = Secondary); Spacer(Modifier.width(10.dp)); Text(tr("È già nella tua libreria"), color = Secondary)
                                 }
                                 if (found != null && (found.name != a.title || found.artist != a.artist)) {
-                                    Text("Come «${found.name}» di ${found.artist}", style = MaterialTheme.typography.bodySmall, color = Secondary, modifier = Modifier.padding(start = 34.dp))
+                                    Text(tr("Come «%s» di %s", found.name, found.artist), style = MaterialTheme.typography.bodySmall, color = Secondary, modifier = Modifier.padding(start = 34.dp))
                                 }
                             }
-                            FormButton("Richiedi comunque…", Icons.Filled.AddCircle, enabled = !isSending && edition != null) { confirmsForce = true }
+                            FormButton(tr("Richiedi comunque…"), Icons.Filled.AddCircle, enabled = !isSending && edition != null) { confirmsForce = true }
                         }
-                        else -> FormButton("Richiedi questo album", Icons.Filled.AddCircle, enabled = !isSending && edition != null, trailing = {
+                        else -> FormButton(tr("Richiedi questo album"), Icons.Filled.AddCircle, enabled = !isSending && edition != null, trailing = {
                             if (isSending) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                         }) { request(a, edition?.id) }
                     }
@@ -327,9 +328,9 @@ fun OnlineAlbumScreen(route: Route.CatalogAlbumPage) {
                 }
             }
             if (a.editions.size > 1) item {
-                FormSection(footer = "Di solito va bene quella proposta: è l'edizione più diffusa.") {
+                FormSection(footer = tr("Di solito va bene quella proposta: è l'edizione più diffusa.")) {
                     Box {
-                        LabeledRow("Edizione", edition?.summary, Modifier.clickable { editionMenu = true })
+                        LabeledRow(tr("Edizione"), edition?.summary, Modifier.clickable { editionMenu = true })
                         DropdownMenu(expanded = editionMenu, onDismissRequest = { editionMenu = false }) {
                             a.editions.forEach { e ->
                                 MenuItem(e.summary, if (e.id == edition?.id) Icons.Filled.Check else null) { editionId = e.id; editionMenu = false }
@@ -339,7 +340,7 @@ fun OnlineAlbumScreen(route: Route.CatalogAlbumPage) {
                 }
             }
             if (edition != null) item {
-                SectionHeader("Brani")
+                SectionHeader(tr("Brani"))
                 TrackList(edition.tracks)
             }
         }
@@ -349,16 +350,16 @@ fun OnlineAlbumScreen(route: Route.CatalogAlbumPage) {
     if (confirmsForce && current != null) {
         AlertDialog(
             onDismissRequest = { confirmsForce = false },
-            title = { Text("Ce l'hai già. Richiederlo comunque?") },
-            text = { Text("Avrai due copie dello stesso album. Ha senso solo se vuoi un'altra edizione; i doppioni li trovi poi in Account › Jade-Server › Controllo libreria.") },
+            title = { Text(tr("Ce l'hai già. Richiederlo comunque?")) },
+            text = { Text(tr("Avrai due copie dello stesso album. Ha senso solo se vuoi un'altra edizione; i doppioni li trovi poi in Account › Jade-Server › Controllo libreria.")) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmsForce = false
                     val chosen = (current.editions.firstOrNull { it.id == editionId } ?: current.defaultEdition)?.id
                     request(current, chosen, force = true)
-                }) { Text("Richiedi comunque") }
+                }) { Text(tr("Richiedi comunque")) }
             },
-            dismissButton = { TextButton(onClick = { confirmsForce = false }) { Text("Annulla") } },
+            dismissButton = { TextButton(onClick = { confirmsForce = false }) { Text(tr("Annulla")) } },
         )
     }
 }
@@ -420,35 +421,35 @@ fun OnlineArtistScreen(route: Route.CatalogArtistPage) {
             progress = (index + 1) to list.size
         }
         progress = null
-        if (skipped > 0) notice = "$skipped li avevi già e li ho saltati."
-        if (failed > 0) error = "$failed album non sono stati richiesti. Riprova tra poco."
+        if (skipped > 0) notice = tr("%s li avevi già e li ho saltati.", skipped)
+        if (failed > 0) error = tr("%s album non sono stati richiesti. Riprova tra poco.", failed)
         server.refreshSummary()
     }
 
     Page(route.name) { padding ->
         LazyColumn(Modifier.padding(padding).fillMaxSize()) {
             if (isLoading) item { Loading() }
-            else if (error != null && albums.isEmpty()) item { EmptyState("Artista non disponibile", Icons.Filled.Error, error) }
+            else if (error != null && albums.isEmpty()) item { EmptyState(tr("Artista non disponibile"), Icons.Filled.Error, error) }
             if (!isLoading && albums.isNotEmpty()) {
                 item {
                     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         RemoteCover(photo, route.id, Modifier.size(140.dp), cornerRadius = 70.dp)
                         Text(route.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                         val ownedCount = albums.count { it.inLibrary == true || it.id in owned }
-                        if (ownedCount > 0) Text("Ne hai già $ownedCount in libreria", style = MaterialTheme.typography.bodySmall, color = Secondary)
+                        if (ownedCount > 0) Text(tr("Ne hai già %s in libreria", ownedCount), style = MaterialTheme.typography.bodySmall, color = Secondary)
                     }
                 }
                 item {
                     val p = progress
-                    FormSection(footer = if (p == null && missing.isNotEmpty()) "${missing.size} album in studio che non hai. Live e raccolte li puoi chiedere uno per uno." else null) {
+                    FormSection(footer = if (p == null && missing.isNotEmpty()) tr("%s album in studio che non hai. Live e raccolte li puoi chiedere uno per uno.", missing.size) else null) {
                         when {
                             p != null -> Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text("Richiedo ${p.first} di ${p.second}…", modifier = Modifier.weight(1f)); CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                                Text(tr("Richiedo %s di %s…", p.first, p.second), modifier = Modifier.weight(1f)); CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                             }
                             missing.isEmpty() -> Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Filled.CheckCircle, null, tint = Secondary); Spacer(Modifier.width(10.dp)); Text("Hai già (o hai chiesto) tutti gli album in studio", color = Secondary)
+                                Icon(Icons.Filled.CheckCircle, null, tint = Secondary); Spacer(Modifier.width(10.dp)); Text(tr("Hai già (o hai chiesto) tutti gli album in studio"), color = Secondary)
                             }
-                            else -> FormButton("Richiedi tutta la discografia", Icons.Filled.LibraryAdd) { confirmsAll = true }
+                            else -> FormButton(tr("Richiedi tutta la discografia"), Icons.Filled.LibraryAdd) { confirmsAll = true }
                         }
                         notice?.let { Text(it, color = Secondary, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
                         error?.let { Text(it, color = Danger, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
@@ -462,8 +463,8 @@ fun OnlineArtistScreen(route: Route.CatalogArtistPage) {
                         Text(album.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(listOfNotNull(album.year?.toString(), album.kind).filter { it.isNotEmpty() }.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = Secondary)
                     }
-                    if (album.inLibrary == true || album.id in owned) Icon(Icons.Filled.CheckCircle, "In libreria", tint = Jade)
-                    else if (album.isRequested || album.id in requested) Icon(Icons.Filled.Schedule, "Richiesto", tint = Jade)
+                    if (album.inLibrary == true || album.id in owned) Icon(Icons.Filled.CheckCircle, tr("In libreria"), tint = Jade)
+                    else if (album.isRequested || album.id in requested) Icon(Icons.Filled.Schedule, tr("Richiesto"), tint = Jade)
                 }
             }
         }
@@ -472,10 +473,10 @@ fun OnlineArtistScreen(route: Route.CatalogArtistPage) {
     if (confirmsAll) {
         AlertDialog(
             onDismissRequest = { confirmsAll = false },
-            title = { Text("Richiedere ${missing.size} album di ${route.name}?") },
-            text = { Text("Jade-Server li scarica due alla volta. Ognuno arriva in Richieste da controllare.") },
-            confirmButton = { TextButton(onClick = { confirmsAll = false; requestAll() }) { Text("Richiedi tutti") } },
-            dismissButton = { TextButton(onClick = { confirmsAll = false }) { Text("Annulla") } },
+            title = { Text(tr("Richiedere %s album di %s?", missing.size, route.name)) },
+            text = { Text(tr("Jade-Server li scarica due alla volta. Ognuno arriva in Richieste da controllare.")) },
+            confirmButton = { TextButton(onClick = { confirmsAll = false; requestAll() }) { Text(tr("Richiedi tutti")) } },
+            dismissButton = { TextButton(onClick = { confirmsAll = false }) { Text(tr("Annulla")) } },
         )
     }
 }
@@ -508,45 +509,45 @@ fun JadeServerSection() {
     val link = server.link
     FormSection(
         "Jade-Server",
-        if (server.isConnected) RESPONSIBLE_USE
-        else "Jade-Server è facoltativo: aggiunge la ricerca online e le richieste di album. Si installa accanto a Jellyfin, e l'accesso è lo stesso di Jellyfin.",
+        if (server.isConnected) responsibleUse
+        else tr("Jade-Server è facoltativo: aggiunge la ricerca online e le richieste di album. Si installa accanto a Jellyfin, e l'accesso è lo stesso di Jellyfin."),
     ) {
         if (link != null) {
             Connected(link, onSuggestions = { navigator.push(Route.Suggestions) }, onCheckup = { navigator.push(Route.Checkup) }, onDisconnect = { confirmsDisconnect = true })
         } else {
             when (val d = server.discovery) {
                 JadeServerModel.Discovery.Idle, JadeServerModel.Discovery.Searching -> Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Cerco Jade-Server…", color = Secondary, modifier = Modifier.weight(1f)); CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Text(tr("Cerco Jade-Server…"), color = Secondary, modifier = Modifier.weight(1f)); CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                 }
                 is JadeServerModel.Discovery.Found -> {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.CheckCircle, null, tint = StatusGreen); Spacer(Modifier.width(8.dp)); Text("Jade-Server trovato", color = StatusGreen)
+                            Icon(Icons.Filled.CheckCircle, null, tint = StatusGreen); Spacer(Modifier.width(8.dp)); Text(tr("Jade-Server trovato"), color = StatusGreen)
                         }
                         Text(ServerAddress.host(d.url), style = MaterialTheme.typography.bodySmall, color = Secondary)
                     }
-                    FormButton("Collega", enabled = !isConnecting, trailing = { if (isConnecting) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) }) {
+                    FormButton(tr("Collega"), enabled = !isConnecting, trailing = { if (isConnecting) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) }) {
                         connect { server.connectTo(d.url) }
                     }
                 }
                 JadeServerModel.Discovery.NotFound -> {
-                    Text("Non ho trovato Jade-Server accanto a Jellyfin.", color = Secondary, modifier = Modifier.padding(16.dp))
-                    FormButton("Cerca di nuovo", Icons.Filled.Refresh) { scope.launch { server.discover() } }
+                    Text(tr("Non ho trovato Jade-Server accanto a Jellyfin."), color = Secondary, modifier = Modifier.padding(16.dp))
+                    FormButton(tr("Cerca di nuovo"), Icons.Filled.Refresh) { scope.launch { server.discover() } }
                 }
             }
             if (showsAddressField || server.discovery == JadeServerModel.Discovery.NotFound) {
                 OutlinedTextField(
                     value = address, onValueChange = { address = it },
-                    placeholder = { Text("Indirizzo, per esempio 192.168.1.10:8484") },
+                    placeholder = { Text(tr("Indirizzo, per esempio 192.168.1.10:8484")) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
                 )
-                FormButton("Collega a questo indirizzo", enabled = address.isNotBlank() && !isConnecting, trailing = {
+                FormButton(tr("Collega a questo indirizzo"), enabled = address.isNotBlank() && !isConnecting, trailing = {
                     if (isConnecting) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                 }) { val typed = address; connect { server.connect(typed) } }
             } else {
-                FormButton("Inserisci l'indirizzo a mano") { showsAddressField = true }
+                FormButton(tr("Inserisci l'indirizzo a mano")) { showsAddressField = true }
             }
             error?.let { Text(it, color = Danger, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
         }
@@ -555,18 +556,18 @@ fun JadeServerSection() {
     if (server.isConnected && !responsibleUseSeen && !model.isDemo) {
         AlertDialog(
             onDismissRequest = { responsibleUseSeen = true; model.settings.responsibleUseSeen = true },
-            title = { Text("Prima di richiedere") },
-            text = { Text(RESPONSIBLE_USE) },
-            confirmButton = { TextButton(onClick = { responsibleUseSeen = true; model.settings.responsibleUseSeen = true }) { Text("Ho capito") } },
+            title = { Text(tr("Prima di richiedere")) },
+            text = { Text(responsibleUse) },
+            confirmButton = { TextButton(onClick = { responsibleUseSeen = true; model.settings.responsibleUseSeen = true }) { Text(tr("Ho capito")) } },
         )
     }
     if (confirmsDisconnect) {
         AlertDialog(
             onDismissRequest = { confirmsDisconnect = false },
-            title = { Text("Scollegare Jade-Server?") },
-            text = { Text("Le richieste restano sul server; puoi ricollegarti quando vuoi.") },
-            confirmButton = { TextButton(onClick = { confirmsDisconnect = false; server.disconnect() }) { Text("Scollega", color = Danger) } },
-            dismissButton = { TextButton(onClick = { confirmsDisconnect = false }) { Text("Annulla") } },
+            title = { Text(tr("Scollegare Jade-Server?")) },
+            text = { Text(tr("Le richieste restano sul server; puoi ricollegarti quando vuoi.")) },
+            confirmButton = { TextButton(onClick = { confirmsDisconnect = false; server.disconnect() }) { Text(tr("Scollega"), color = Danger) } },
+            dismissButton = { TextButton(onClick = { confirmsDisconnect = false }) { Text(tr("Annulla")) } },
         )
     }
 }
@@ -574,21 +575,21 @@ fun JadeServerSection() {
 @Composable
 private fun Connected(link: JadeServerLink, onSuggestions: () -> Unit, onCheckup: () -> Unit, onDisconnect: () -> Unit) {
     val health = model.jadeServer.health
-    LabeledRow("Collegato a", ServerAddress.host(link.baseUrl))
+    LabeledRow(tr("Collegato a"), ServerAddress.host(link.baseUrl))
     if (health != null) {
-        LabeledRow("Versione", health.version)
+        LabeledRow(tr("Versione"), health.version)
         LabeledRow("Jellyfin") { StatusDot(health.jellyfinOk) }
         val sources = health.sources
         if (sources != null) {
-            if (sources.isEmpty()) LabeledRow("Sorgenti") { StatusDot(false) }
+            if (sources.isEmpty()) LabeledRow(tr("Sorgenti")) { StatusDot(false) }
             sources.forEach { s -> LabeledRow(s.name) { StatusDot(s.ok) } }
         } else {
-            LabeledRow("Sorgente") { StatusDot(health.slskdOk) }
+            LabeledRow(tr("Sorgente")) { StatusDot(health.slskdOk) }
         }
     } else {
-        LabeledRow("Server") { StatusDot(false) }
+        LabeledRow(tr("Server")) { StatusDot(false) }
     }
-    FormButton("Suggerimenti", Icons.Filled.Storage, onClick = onSuggestions)
-    if (link.user.isAdmin) FormButton("Controllo libreria", Icons.Filled.HealthAndSafety, onClick = onCheckup)
-    FormButton("Scollega", destructive = true, onClick = onDisconnect)
+    FormButton(tr("Suggerimenti"), Icons.Filled.Storage, onClick = onSuggestions)
+    if (link.user.isAdmin) FormButton(tr("Controllo libreria"), Icons.Filled.HealthAndSafety, onClick = onCheckup)
+    FormButton(tr("Scollega"), destructive = true, onClick = onDisconnect)
 }

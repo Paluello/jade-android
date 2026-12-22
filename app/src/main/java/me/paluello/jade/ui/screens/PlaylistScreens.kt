@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import me.paluello.jade.core.i18n.tr
 import me.paluello.jade.core.logic.Format
 import me.paluello.jade.data.Download
 import me.paluello.jade.data.DownloadQueueItem
@@ -91,11 +92,11 @@ fun PlaylistsScreen() {
     val scope = rememberCoroutineScope()
     val playlists by libraryFlow(initial = emptyList<Playlist>()) { it.dao.observePlaylists() }
     var refreshing by remember { mutableStateOf(false) }
-    Page("Playlist") { padding ->
+    Page(tr("Playlist")) { padding ->
         PullToRefreshBox(refreshing, onRefresh = { scope.launch { refreshing = true; model.syncInBackground(); refreshing = false } }, Modifier.padding(padding).fillMaxSize()) {
             LazyColumn(Modifier.fillMaxSize()) {
                 if (playlists.isEmpty()) item {
-                    EmptyState("Nessuna playlist", Icons.AutoMirrored.Filled.QueueMusic, "Le playlist che crei in Jellyfin compaiono qui dopo la sincronizzazione.")
+                    EmptyState(tr("Nessuna playlist"), Icons.AutoMirrored.Filled.QueueMusic, tr("Le playlist che crei in Jellyfin compaiono qui dopo la sincronizzazione."))
                 }
                 items(playlists, key = { it.id }) { p -> PlaylistRow(p) { navigator.push(Route.PlaylistPage(p)) } }
             }
@@ -129,19 +130,19 @@ fun PlaylistDetailScreen(playlist: Playlist) {
 fun DownloadsScreen() {
     val tracks by libraryFlow(initial = emptyList<Track>()) { it.dao.observeDownloadedTracks() }
     val downloads = model.downloads
-    Page("Scaricati") { padding ->
+    Page(tr("Scaricati")) { padding ->
         LazyColumn(Modifier.padding(padding).fillMaxSize()) {
             if (downloads.activeCount > 0) item {
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.Downloading, null, tint = Jade); Spacer(Modifier.width(12.dp)); Text("${downloads.activeCount} in download")
+                    Icon(Icons.Filled.Downloading, null, tint = Jade); Spacer(Modifier.width(12.dp)); Text(tr("%s in download", downloads.activeCount))
                 }
             }
             if (downloads.failedCount > 0) item {
-                FormButton("${downloads.failedCount} non riusciti, riprova", Icons.Filled.Refresh) { downloads.retryFailed() }
+                FormButton(tr("%s non riusciti, riprova", downloads.failedCount), Icons.Filled.Refresh) { downloads.retryFailed() }
             }
             if (tracks.isNotEmpty()) item { PlayButtons(tracks, Modifier.padding(16.dp)) }
             if (tracks.isEmpty() && downloads.activeCount == 0) item {
-                EmptyState("Niente di scaricato", Icons.Outlined.ArrowCircleDown, "Scarica album, playlist o singoli brani per ascoltarli senza connessione.")
+                EmptyState(tr("Niente di scaricato"), Icons.Outlined.ArrowCircleDown, tr("Scarica album, playlist o singoli brani per ascoltarli senza connessione."))
             }
             items(tracks, key = { it.id }) { TrackRow(it, tracks, showsCover = true) }
         }
@@ -156,23 +157,23 @@ fun DownloadQueueScreen() {
     val downloads = model.downloads
     val queued = items.filter { it.download.state == Download.QUEUED }
     val failed = items.filter { it.download.state == Download.FAILED }
-    Page("Download") { padding ->
+    Page(tr("Download")) { padding ->
         LazyColumn(Modifier.padding(padding).fillMaxSize()) {
             item {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (queued.isEmpty()) "Nessun download in corso" else "${queued.size} da scaricare", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Text(if (queued.isEmpty()) tr("Nessun download in corso") else tr("%s da scaricare", queued.size), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                         Text(Format.bytes(downloads.downloadedBytes), color = Secondary)
                     }
                     if (queued.isNotEmpty()) {
                         LinearProgressIndicator(progress = { downloads.overallProgress.toFloat() }, modifier = Modifier.fillMaxWidth())
-                        if (model.isOffline) Text("In pausa: riprende da solo quando torni online", style = MaterialTheme.typography.bodySmall, color = Secondary)
+                        if (model.isOffline) Text(tr("In pausa: riprende da solo quando torni online"), style = MaterialTheme.typography.bodySmall, color = Secondary)
                     }
                 }
-                FormButton("Scaricati (${downloads.doneCount})", Icons.Filled.DownloadForOffline) { navigator.push(Route.Downloads) }
+                FormButton(tr("Scaricati (%s)", downloads.doneCount), Icons.Filled.DownloadForOffline) { navigator.push(Route.Downloads) }
             }
             if (queued.isNotEmpty()) {
-                item { SectionHeader("In corso") }
+                item { SectionHeader(tr("In corso")) }
                 items(queued, key = { "q" + it.track.id }) { item ->
                     SwipeToRemove(onRemove = { downloads.remove(listOf(item.track)) }) {
                         DownloadQueueRow(item.track, downloads.progress[item.track.id])
@@ -180,7 +181,7 @@ fun DownloadQueueScreen() {
                 }
             }
             if (failed.isNotEmpty()) {
-                item { SectionHeader("Non riusciti") { TextButton(onClick = { downloads.retryFailed() }) { Text("Riprova tutti", fontSize = 13.sp) } } }
+                item { SectionHeader(tr("Non riusciti")) { TextButton(onClick = { downloads.retryFailed() }) { Text(tr("Riprova tutti"), fontSize = 13.sp) } } }
                 items(failed, key = { "f" + it.track.id }) { item ->
                     SwipeToRemove(onRemove = { downloads.remove(listOf(item.track)) }) {
                         DownloadQueueRow(item.track, null, item.download.error)
@@ -194,7 +195,7 @@ fun DownloadQueueScreen() {
 /** Swipe left to remove (cancel a download, hide a suggestion…). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SwipeToRemove(label: String = "Rimuovi", background: Color = Color.Black, onRemove: () -> Unit, content: @Composable () -> Unit) {
+fun SwipeToRemove(label: String = tr("Rimuovi"), background: Color = Color.Black, onRemove: () -> Unit, content: @Composable () -> Unit) {
     val state = rememberSwipeToDismissBoxState(confirmValueChange = {
         if (it == SwipeToDismissBoxValue.EndToStart) onRemove()
         false
@@ -224,7 +225,7 @@ fun DownloadQueueRow(track: Track, progress: Double?, error: String? = null) {
             when {
                 error != null -> Text(error, color = Danger, fontSize = 12.sp, maxLines = 1)
                 progress != null -> LinearProgressIndicator(progress = { progress.toFloat() }, modifier = Modifier.fillMaxWidth())
-                else -> Text(track.artistLine ?: "In attesa", color = Secondary, fontSize = 12.sp, maxLines = 1)
+                else -> Text(track.artistLine ?: tr("In attesa"), color = Secondary, fontSize = 12.sp, maxLines = 1)
             }
         }
         if (progress != null && error == null) Text("${(progress * 100).toInt()}%", color = Secondary, fontSize = 12.sp)

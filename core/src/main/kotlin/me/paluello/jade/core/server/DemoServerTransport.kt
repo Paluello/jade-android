@@ -12,6 +12,7 @@ import java.net.URI
 import java.net.URLDecoder
 import java.time.Instant
 import java.time.temporal.ChronoUnit
+import me.paluello.jade.core.i18n.tr
 
 /**
  * A pretend Jade-Server for the demo mode (screenshots): answers every call with invented data and never
@@ -50,19 +51,19 @@ class DemoServerTransport : HttpTransport {
                 "GET mixes" -> return 200 to mapOf("generatedAt" to iso(-3_600), "mixes" to mixes.map { it.first })
                 "GET mixes/options" -> return 200 to mapOf(
                     "moods" to listOf(
-                        mapOf("key" to "chill", "name" to "Tranquillo"), mapOf("key" to "energy", "name" to "Carico"),
-                        mapOf("key" to "focus", "name" to "Concentrato"), mapOf("key" to "melancholy", "name" to "Malinconico"),
-                        mapOf("key" to "party", "name" to "Festa"),
+                        mapOf("key" to "chill", "name" to tr("Tranquillo")), mapOf("key" to "energy", "name" to tr("Carico")),
+                        mapOf("key" to "focus", "name" to tr("Concentrato")), mapOf("key" to "melancholy", "name" to tr("Malinconico")),
+                        mapOf("key" to "party", "name" to tr("Festa")),
                     ),
                     "genres" to listOf(
-                        mapOf("key" to "cantautorato", "name" to "Cantautorato", "trackCount" to 412),
+                        mapOf("key" to "cantautorato", "name" to tr("Cantautorato"), "trackCount" to 412),
                         mapOf("key" to "indie-folk", "name" to "Indie folk", "trackCount" to 188),
                         mapOf("key" to "punk", "name" to "Punk", "trackCount" to 96),
                     ),
                     "minutes" to listOf(30, 60, 120),
                 )
                 "POST mixes" -> return 200 to mixes[0].first + mapOf(
-                    "id" to "demo-mix-custom", "kind" to "custom", "title" to "Cantautori tranquilli", "featured" to false,
+                    "id" to "demo-mix-custom", "kind" to "custom", "title" to tr("Cantautori tranquilli"), "featured" to false,
                     "tracks" to mixes[0].second,
                 )
                 "GET suggestions/hidden" -> return 200 to mapOf("items" to listOf(mapOf("kind" to "artist", "key" to "Gino Ferla", "label" to "Gino Ferla")))
@@ -84,7 +85,7 @@ class DemoServerTransport : HttpTransport {
                 val id = path.removePrefix("requests/").takeWhile { it.isDigit() }.toIntOrNull()
                 requests.firstOrNull { it["id"] == id }?.let { return 200 to it }
             }
-            return 404 to mapOf("error" to mapOf("code" to "not_found", "message" to "Non c'è nella demo."))
+            return 404 to mapOf("error" to mapOf("code" to "not_found", "message" to tr("Non c'è nella demo.")))
         }
 
         private fun json(value: Any?): JsonElement = when (value) {
@@ -102,10 +103,10 @@ class DemoServerTransport : HttpTransport {
 
         private val health = mapOf(
             "name" to "Jade-Server", "version" to "1.2.1", "jellyfin" to "ok", "slskd" to "disabled",
-            "sources" to listOf(mapOf("id" to "import", "name" to "Cartella di importazione", "ok" to true)),
+            "sources" to listOf(mapOf("id" to "import", "name" to tr("Cartella di importazione"), "ok" to true)),
         )
 
-        private val artists = listOf(mapOf("id" to "demo-mb-bigthief", "name" to "Vento Basso", "disambiguation" to "Band indie folk di Bologna", "country" to "IT"))
+        private val artists = listOf(mapOf("id" to "demo-mb-bigthief", "name" to "Vento Basso", "disambiguation" to tr("Band indie folk di Bologna"), "country" to "IT"))
 
         private fun album(id: String, title: String, year: Int, inLibrary: Boolean = false, requestId: Int? = null, requestState: String? = null) =
             buildMap<String, Any> {
@@ -151,7 +152,7 @@ class DemoServerTransport : HttpTransport {
         }
 
         private val importSource = mapOf(
-            "id" to 1, "source" to "import", "sourceName" to "Cartella di importazione", "username" to "",
+            "id" to 1, "source" to "import", "sourceName" to tr("Cartella di importazione"), "username" to "",
             "folder" to "Vento Basso - Capienza (2017) [FLAC]", "format" to "flac", "trackCount" to 11,
             "sizeBytes" to 312_000_000, "score" to 0.97, "autoOk" to true, "status" to "picked",
         )
@@ -211,24 +212,24 @@ class DemoServerTransport : HttpTransport {
         private val mixes: List<Pair<Map<String, Any>, List<Map<String, Any>>>>
             get() {
                 val daily = mapOf(
-                    "id" to "demo-mix-today", "kind" to "today", "title" to "Lunedì sera", "subtitle" to "Le Persiane, Vento Basso, Ottavio Riva",
-                    "description" to "Tranquillo, per staccare: i cantautori che ascolti la sera e brani simili che senti poco.",
+                    "id" to "demo-mix-today", "kind" to "today", "title" to tr("Lunedì sera"), "subtitle" to "Le Persiane, Vento Basso, Ottavio Riva",
+                    "description" to tr("Tranquillo, per staccare: i cantautori che ascolti la sera e brani simili che senti poco."),
                     "mood" to "chill", "status" to "ok", "trackCount" to forYou.size + 2, "featured" to true,
                     "coverTrackIds" to listOf("demo-t-9", "demo-t-16", "demo-t-30"), "updatedAt" to iso(-3_600), "expiresAt" to iso(36_000),
                 )
                 val genre = mapOf(
-                    "id" to "demo-mix-genre", "kind" to "genre-top", "title" to "Top cantautori", "subtitle" to "I tuoi più ascoltati del genere",
-                    "description" to "I brani di cantautorato che ascolti di più, dal primo in giù.",
+                    "id" to "demo-mix-genre", "kind" to "genre-top", "title" to tr("Top cantautori"), "subtitle" to tr("I tuoi più ascoltati del genere"),
+                    "description" to tr("I brani di cantautorato che ascolti di più, dal primo in giù."),
                     "status" to "ok", "trackCount" to 4, "coverTrackIds" to listOf("demo-t-34", "demo-t-33", "demo-t-2"),
                 )
                 val weekly = mapOf(
-                    "id" to "demo-mix-weekly", "kind" to "weekly", "title" to "La tua settimana", "subtitle" to "Nuovo ogni lunedì",
-                    "description" to "Un giro tra artisti simili a quelli che hai ascoltato questa settimana.",
+                    "id" to "demo-mix-weekly", "kind" to "weekly", "title" to tr("La tua settimana"), "subtitle" to tr("Nuovo ogni lunedì"),
+                    "description" to tr("Un giro tra artisti simili a quelli che hai ascoltato questa settimana."),
                     "mood" to "energy", "status" to "ok", "trackCount" to 4, "coverTrackIds" to listOf("demo-t-25", "demo-t-19", "demo-t-28"),
                 )
                 val again = mapOf(
-                    "id" to "demo-mix-rediscover", "kind" to "rediscover", "title" to "Riscopri", "subtitle" to "Li amavi, non li senti da mesi",
-                    "description" to "Brani che hai ascoltato tanto e poi lasciato lì.",
+                    "id" to "demo-mix-rediscover", "kind" to "rediscover", "title" to tr("Riscopri"), "subtitle" to tr("Li amavi, non li senti da mesi"),
+                    "description" to tr("Brani che hai ascoltato tanto e poi lasciato lì."),
                     "status" to "ok", "trackCount" to rediscover.size, "coverTrackIds" to listOf("demo-t-33", "demo-t-2", "demo-t-20"),
                 )
                 val dailyTracks = forYou + listOf(

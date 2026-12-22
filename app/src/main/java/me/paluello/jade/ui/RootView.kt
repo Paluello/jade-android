@@ -1,6 +1,7 @@
 package me.paluello.jade.ui
 
 import androidx.activity.compose.BackHandler
+import me.paluello.jade.core.i18n.tr
 import me.paluello.jade.ui.server.loadHomeMixes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
@@ -79,7 +80,7 @@ fun RootView(demo: DemoOptions) {
                 }
             }
             is AppModel.Phase.Failed -> Box(Modifier.fillMaxSize().statusBarsPadding(), contentAlignment = Alignment.Center) {
-                EmptyState("Jade non riesce ad aprire la libreria", Icons.Filled.Warning, phase.message)
+                EmptyState(tr("Jade non riesce ad aprire la libreria"), Icons.Filled.Warning, phase.message)
             }
         }
         // Ascolta insieme: the invite sheet and the room as a guest, also before signing in to Jellyfin.
@@ -93,7 +94,17 @@ fun RootView(demo: DemoOptions) {
     }
 }
 
-enum class AppTab(val title: String) { HOME("Home"), LIBRARY("Libreria"), SEARCH("Ricerca"), ACCOUNT("Impostazioni") }
+enum class AppTab {
+    HOME, LIBRARY, SEARCH, ACCOUNT;
+
+    val title: String
+        get() = when (this) {
+            HOME -> tr("Home")
+            LIBRARY -> tr("Libreria")
+            SEARCH -> tr("Ricerca")
+            ACCOUNT -> tr("Impostazioni")
+        }
+}
 
 /** The four tabs, with the mini player above the tab bar. */
 @Composable
@@ -228,7 +239,7 @@ fun RootTabs(demo: DemoOptions) {
         if (ended != null && !showsPlayer) {
             AlertDialog(
                 onDismissRequest = { model.jamGuest.dismiss() },
-                title = { Text("Jam finita") },
+                title = { Text(tr("Jam finita")) },
                 text = { Text(ended.reason) },
                 confirmButton = { TextButton(onClick = { model.jamGuest.dismiss() }) { Text("OK") } },
             )
@@ -236,10 +247,10 @@ fun RootTabs(demo: DemoOptions) {
         if (model.asksToLeaveJam) {
             AlertDialog(
                 onDismissRequest = { model.asksToLeaveJam = false },
-                title = { Text("Sei in una Jam") },
-                text = { Text("Per ascoltare la tua musica esci prima dalla Jam. Per aggiungere brani alla coda di tutti usa il + nel lettore.") },
-                confirmButton = { TextButton(onClick = { model.asksToLeaveJam = false; model.jamGuest.leave() }) { Text("Esci dalla Jam", color = Danger) } },
-                dismissButton = { TextButton(onClick = { model.asksToLeaveJam = false }) { Text("Resta") } },
+                title = { Text(tr("Sei in una Jam")) },
+                text = { Text(tr("Per ascoltare la tua musica esci prima dalla Jam. Per aggiungere brani alla coda di tutti usa il + nel lettore.")) },
+                confirmButton = { TextButton(onClick = { model.asksToLeaveJam = false; model.jamGuest.leave() }) { Text(tr("Esci dalla Jam"), color = Danger) } },
+                dismissButton = { TextButton(onClick = { model.asksToLeaveJam = false }) { Text(tr("Resta")) } },
             )
         }
     }
