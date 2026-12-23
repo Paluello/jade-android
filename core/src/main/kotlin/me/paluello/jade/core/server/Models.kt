@@ -3,6 +3,7 @@ package me.paluello.jade.core.server
 import kotlinx.serialization.Serializable
 import java.time.Instant
 import java.time.OffsetDateTime
+import me.paluello.jade.core.i18n.tr
 
 /** `GET /api/v1/health`: answered without signing in, it is how the app recognises a Jade-Server. */
 @Serializable
@@ -90,7 +91,7 @@ data class Edition(
             if (date != null && date.length >= 4) parts += date.take(4)
             if (country != null) parts += country
             if (!formats.isNullOrEmpty()) parts += formats.joinToString("+")
-            parts += "$trackCount brani"
+            parts += tr("%s brani", trackCount)
             if (disambiguation != null) parts += disambiguation
             return parts.joinToString(" · ")
         }
@@ -158,7 +159,7 @@ data class RequestCandidate(
     /** Where the copy comes from, in one short line. */
     val origin: String
         get() {
-            val name = sourceName ?: "Server"
+            val name = sourceName ?: tr("Server")
             return if (username.isEmpty()) name else "$name · $username"
         }
 }
@@ -273,10 +274,10 @@ data class ServerStatus(val soulseek: Soulseek, val jellyfin: Jellyfin, val disk
     /** One sentence for the bar on top of Requests, or null when everything works. */
     val problem: String?
         get() = when {
-            soulseek.enabled && !soulseek.reachable -> "slskd non risponde. Le richieste aspettano che torni."
-            soulseek.enabled && !soulseek.loggedIn -> "Soulseek non è collegato. Le richieste aspettano che torni."
-            !jellyfin.reachable -> "Jellyfin non risponde: gli album arrivati non si vedono ancora."
-            disk.freeBytes != null && disk.freeBytes < 2_000_000_000 -> "Sul server restano meno di 2 GB liberi."
+            soulseek.enabled && !soulseek.reachable -> tr("slskd non risponde. Le richieste aspettano che torni.")
+            soulseek.enabled && !soulseek.loggedIn -> tr("Soulseek non è collegato. Le richieste aspettano che torni.")
+            !jellyfin.reachable -> tr("Jellyfin non risponde: gli album arrivati non si vedono ancora.")
+            disk.freeBytes != null && disk.freeBytes < 2_000_000_000 -> tr("Sul server restano meno di 2 GB liberi.")
             else -> null
         }
 }
@@ -335,48 +336,48 @@ data class SuggestionReason(
     /** One line under the song. Null when there is nothing worth saying (the song a radio starts from). */
     val text: String?
         get() = when (kind) {
-            "favorite" -> "Tra i tuoi brani piaciuti"
-            "top" -> artist?.let { "Ascolti spesso $it" } ?: "Lo ascolti spesso"
-            "similar" -> artist?.let { "Chi ascolta $it ascolta anche questo" }
+            "favorite" -> tr("Tra i tuoi brani piaciuti")
+            "top" -> artist?.let { tr("Ascolti spesso %s", it) } ?: tr("Lo ascolti spesso")
+            "similar" -> artist?.let { tr("Chi ascolta %s ascolta anche questo", it) }
             "related" -> artist?.let {
                 when (relation) {
-                    "member of band", "subgroup", "is person" -> "Legato a $it"
-                    "collaboration" -> "Ha collaborato con $it"
-                    else -> "Collegato a $it"
+                    "member of band", "subgroup", "is person" -> tr("Legato a %s", it)
+                    "collaboration" -> tr("Ha collaborato con %s", it)
+                    else -> tr("Collegato a %s", it)
                 }
             }
-            "tags" -> if (artist != null && tag != null) "Come $artist: $tag" else artist?.let { "Simile a $it" }
-            "genre" -> tag?.let { "Perché ascolti $it" }
+            "tags" -> if (artist != null && tag != null) tr("Come %s: %s", artist, tag) else artist?.let { tr("Simile a %s", it) }
+            "genre" -> tag?.let { tr("Perché ascolti %s", it) }
             "rediscover" -> when {
-                months == null -> "Non lo ascolti da un po'"
-                months >= 12 -> "Non lo ascolti da più di un anno"
-                else -> "Non lo ascolti da $months mesi"
+                months == null -> tr("Non lo ascolti da un po'")
+                months >= 12 -> tr("Non lo ascolti da più di un anno")
+                else -> tr("Non lo ascolti da %s mesi", months)
             }
-            "similar_track" -> if (track != null && artist != null) "Simile a $track di $artist" else track?.let { "Simile a $it" }
-            "sounds_like" -> if (track != null && artist != null) "Suona come $track di $artist" else track?.let { "Suona come $it" }
-            "played_with" -> track?.let { "Lo ascolti spesso insieme a $it" }
-            "more_from" -> artist?.let { "Altro di $it" }
+            "similar_track" -> if (track != null && artist != null) tr("Simile a %s di %s", track, artist) else track?.let { tr("Simile a %s", it) }
+            "sounds_like" -> if (track != null && artist != null) tr("Suona come %s di %s", track, artist) else track?.let { tr("Suona come %s", it) }
+            "played_with" -> track?.let { tr("Lo ascolti spesso insieme a %s", it) }
+            "more_from" -> artist?.let { tr("Altro di %s", it) }
             "time_of_day" -> when (daypart) {
-                "morning" -> "Lo ascolti spesso la mattina"
-                "afternoon" -> "Lo ascolti spesso il pomeriggio"
-                "evening" -> "Lo ascolti spesso la sera"
-                "night" -> "Lo ascolti spesso di notte"
+                "morning" -> tr("Lo ascolti spesso la mattina")
+                "afternoon" -> tr("Lo ascolti spesso il pomeriggio")
+                "evening" -> tr("Lo ascolti spesso la sera")
+                "night" -> tr("Lo ascolti spesso di notte")
                 else -> null
             }
-            "mood" -> mood?.let(::moodName)?.let { "Per un momento $it" }
-            "on_repeat" -> "Lo stai ascoltando di continuo"
-            "top_genre" -> "Dal tuo genere più ascoltato"
+            "mood" -> mood?.let(::moodName)?.let { tr("Per un momento %s", it) }
+            "on_repeat" -> tr("Lo stai ascoltando di continuo")
+            "top_genre" -> tr("Dal tuo genere più ascoltato")
             else -> null
         }
 
     companion object {
         /** Mood keys of Jade-Server's mixes, as the app says them. */
         fun moodName(key: String): String? = when (key) {
-            "chill" -> "tranquillo"
-            "energy" -> "carico"
-            "focus" -> "per concentrarsi"
-            "melancholy" -> "malinconico"
-            "party" -> "da festa"
+            "chill" -> tr("tranquillo")
+            "energy" -> tr("carico")
+            "focus" -> tr("per concentrarsi")
+            "melancholy" -> tr("malinconico")
+            "party" -> tr("da festa")
             else -> null
         }
     }
@@ -531,11 +532,11 @@ data class LyricsReport(
     /** One sentence on why, for the warning. */
     val explanation: String
         get() = when {
-            "instrumental" in reasons -> "Per l'archivio dei testi questo brano è strumentale."
-            "too_long" in reasons || "other_length" in reasons -> "Il testo sembra di un'altra versione: non torna con la durata del brano."
-            "other_title" in reasons || "other_artist" in reasons -> "Il file del testo dice un altro titolo o un altro artista."
-            "listeners" in reasons -> "Chi l'ha aperto l'ha chiuso subito, e non c'è una versione migliore."
-            else -> "Jade-Server non è sicuro che sia il testo giusto."
+            "instrumental" in reasons -> tr("Per l'archivio dei testi questo brano è strumentale.")
+            "too_long" in reasons || "other_length" in reasons -> tr("Il testo sembra di un'altra versione: non torna con la durata del brano.")
+            "other_title" in reasons || "other_artist" in reasons -> tr("Il file del testo dice un altro titolo o un altro artista.")
+            "listeners" in reasons -> tr("Chi l'ha aperto l'ha chiuso subito, e non c'è una versione migliore.")
+            else -> tr("Jade-Server non è sicuro che sia il testo giusto.")
         }
 }
 

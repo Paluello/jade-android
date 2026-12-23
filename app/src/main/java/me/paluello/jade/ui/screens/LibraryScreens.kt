@@ -40,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import me.paluello.jade.core.i18n.tr
 import me.paluello.jade.data.Album
 import me.paluello.jade.data.Artist
 import me.paluello.jade.data.Track
@@ -68,7 +69,7 @@ fun FilterField(value: String, onChange: (String) -> Unit, placeholder: String, 
         placeholder = { Text(placeholder, color = Secondary) },
         leadingIcon = { Icon(Icons.Filled.Search, null, tint = Secondary) },
         trailingIcon = {
-            if (value.isNotEmpty()) IconButton(onClick = { onChange("") }) { Icon(Icons.Filled.Close, "Cancella") }
+            if (value.isNotEmpty()) IconButton(onClick = { onChange("") }) { Icon(Icons.Filled.Close, tr("Cancella")) }
         },
         singleLine = true,
         shape = RoundedCornerShape(12.dp),
@@ -105,11 +106,11 @@ fun ArtistsScreen() {
     val artists by libraryFlow(initial = emptyList<Artist>()) { it.dao.observeArtists() }
     var filter by rememberSaveable { mutableStateOf("") }
     val shown = if (filter.isEmpty()) artists else artists.filter { it.name.looselyContains(filter) }
-    Page("Artisti") { padding ->
+    Page(tr("Artisti")) { padding ->
         Column(Modifier.padding(padding)) {
-            FilterField(filter, { filter = it }, "Filtra artisti")
+            FilterField(filter, { filter = it }, tr("Filtra artisti"))
             if (artists.isEmpty()) {
-                EmptyState("Nessun artista", Icons.Filled.Mic, "Compaiono qui dopo la prima sincronizzazione.")
+                EmptyState(tr("Nessun artista"), Icons.Filled.Mic, tr("Compaiono qui dopo la prima sincronizzazione."))
             }
             LazyColumn(Modifier.fillMaxSize()) {
                 items(shown, key = { it.id }) { artist -> ArtistRow(artist) { navigator.push(Route.ArtistPage(artist)) } }
@@ -118,7 +119,17 @@ fun ArtistsScreen() {
     }
 }
 
-enum class AlbumSort(val title: String) { RECENT("Aggiunti di recente"), TITLE("Titolo"), ARTIST("Artista"), YEAR("Anno") }
+enum class AlbumSort {
+    RECENT, TITLE, ARTIST, YEAR;
+
+    val title: String
+        get() = when (this) {
+            RECENT -> tr("Aggiunti di recente")
+            TITLE -> tr("Titolo")
+            ARTIST -> tr("Artista")
+            YEAR -> tr("Anno")
+        }
+}
 
 @Composable
 fun AlbumsGridScreen() {
@@ -133,9 +144,9 @@ fun AlbumsGridScreen() {
         AlbumSort.ARTIST -> filtered.sortedWith(compareBy({ it.albumArtistName ?: "" }, { it.sortName }))
         AlbumSort.YEAR -> filtered.sortedByDescending { it.year ?: 0 }
     }
-    Page("Album", actions = {
+    Page(tr("Album"), actions = {
         Box {
-            IconButton(onClick = { menu = true }) { Icon(Icons.AutoMirrored.Filled.Sort, "Ordina") }
+            IconButton(onClick = { menu = true }) { Icon(Icons.AutoMirrored.Filled.Sort, tr("Ordina")) }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 AlbumSort.entries.forEach { option ->
                     MenuItem(option.title, if (option == sort) Icons.Filled.Check else null) { sort = option; menu = false }
@@ -144,7 +155,7 @@ fun AlbumsGridScreen() {
         }
     }) { padding ->
         Column(Modifier.padding(padding)) {
-            FilterField(filter, { filter = it }, "Filtra album")
+            FilterField(filter, { filter = it }, tr("Filtra album"))
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(150.dp),
                 contentPadding = PaddingValues(16.dp),
@@ -161,12 +172,12 @@ fun AlbumsGridScreen() {
 @Composable
 fun LikedSongsScreen() {
     val tracks by libraryFlow(initial = emptyList<Track>()) { it.dao.observeLikedTracks() }
-    Page("Brani piaciuti", actions = { DownloadButton(tracks) }) { padding ->
+    Page(tr("Brani piaciuti"), actions = { DownloadButton(tracks) }) { padding ->
         LazyColumn(Modifier.padding(padding).fillMaxSize()) {
             if (tracks.isNotEmpty()) item { PlayButtons(tracks, Modifier.padding(16.dp)) }
             else item {
-                EmptyState("Nessun brano piaciuto", Icons.Filled.FavoriteBorder,
-                    "Tieni premuto un brano e scegli Mi piace, oppure tocca il cuore nel player.")
+                EmptyState(tr("Nessun brano piaciuto"), Icons.Filled.FavoriteBorder,
+                    tr("Tieni premuto un brano e scegli Mi piace, oppure tocca il cuore nel player."))
             }
             items(tracks, key = { it.id }) { TrackRow(it, tracks, showsCover = true) }
         }

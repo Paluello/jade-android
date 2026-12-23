@@ -2,6 +2,8 @@ package me.paluello.jade.core.logic
 
 import java.text.Normalizer
 import java.util.Locale
+import me.paluello.jade.core.i18n.AppLanguage
+import me.paluello.jade.core.i18n.tr
 
 /**
  * When a play counts as "listened" and when it is a skip. The same rule as ListenBrainz and Last.fm:
@@ -80,18 +82,18 @@ object Format {
         return "%d:%02d".format(total / 60, total % 60)
     }
 
-    fun totalMinutes(durations: List<Double?>): String = "${Math.round(durations.filterNotNull().sum() / 60)} min"
+    fun totalMinutes(durations: List<Double?>): String = tr("%s min", Math.round(durations.filterNotNull().sum() / 60))
 
     fun bytes(count: Long): String {
-        if (count < 1000) return "$count byte"
+        if (count < 1000) return tr("%s byte", count)
         val units = listOf("kB", "MB", "GB", "TB")
         var value = count.toDouble()
         var unit = -1
         while (value >= 1000 && unit < units.size - 1) { value /= 1000; unit++ }
-        return String.format(Locale.ITALY, if (value >= 100) "%.0f %s" else "%.1f %s", value, units[unit])
+        return String.format(AppLanguage.locale, if (value >= 100) "%.0f %s" else "%.1f %s", value, units[unit])
     }
 
-    fun songs(count: Int): String = if (count == 1) "1 brano" else "$count brani"
+    fun songs(count: Int): String = if (count == 1) tr("1 brano") else tr("%s brani", count)
 }
 
 /** Which files the Android player plays as they are. The rest Jellyfin converts to AAC and sends as HLS. */

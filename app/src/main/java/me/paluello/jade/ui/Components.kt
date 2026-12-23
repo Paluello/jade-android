@@ -101,6 +101,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import me.paluello.jade.AppModel
 import me.paluello.jade.JadeApp
+import me.paluello.jade.core.i18n.tr
 import me.paluello.jade.core.logic.Format
 import me.paluello.jade.data.Album
 import me.paluello.jade.data.Download
@@ -150,7 +151,7 @@ fun Page(
                     navigationIcon = {
                         if (!isRoot) {
                             IconButton(onClick = { navigator.pop() }) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Indietro")
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Indietro"))
                             }
                         }
                     },
@@ -397,10 +398,10 @@ fun ShortcutTile(title: String, icon: ImageVector, modifier: Modifier = Modifier
 fun PlayButtons(tracks: List<Track>, modifier: Modifier = Modifier, context: String? = null) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         FilledTonalButton(onClick = { model.play(tracks, context = context) }, modifier = Modifier.weight(1f).height(48.dp), enabled = tracks.isNotEmpty()) {
-            Icon(Icons.Filled.PlayArrow, null, tint = Jade); Spacer(Modifier.width(6.dp)); Text("Riproduci", color = Jade, fontWeight = FontWeight.SemiBold)
+            Icon(Icons.Filled.PlayArrow, null, tint = Jade); Spacer(Modifier.width(6.dp)); Text(tr("Riproduci"), color = Jade, fontWeight = FontWeight.SemiBold)
         }
         FilledTonalButton(onClick = { model.play(tracks, shuffled = true, context = context) }, modifier = Modifier.weight(1f).height(48.dp), enabled = tracks.isNotEmpty()) {
-            Icon(Icons.Filled.Shuffle, null, tint = Jade); Spacer(Modifier.width(6.dp)); Text("Casuale", color = Jade, fontWeight = FontWeight.SemiBold)
+            Icon(Icons.Filled.Shuffle, null, tint = Jade); Spacer(Modifier.width(6.dp)); Text(tr("Casuale"), color = Jade, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -450,16 +451,16 @@ fun TrackRow(
                 TrackRowContent(track, showsCover, leading, subtitle, tag, Modifier.weight(1f), playable, note)
                 if (showsMore) {
                     IconButton(onClick = { menu = true }, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Filled.MoreHoriz, "Altre azioni")
+                        Icon(Icons.Filled.MoreHoriz, tr("Altre azioni"))
                     }
                 }
             }
             TrackActionsMenu(track, expanded = menu, onDismiss = { menu = false }) {
                 if (onHide != null) {
                     HorizontalDivider()
-                    MenuItem("Non mi interessa questo brano", Icons.Filled.ThumbDown) { menu = false; onHide(false) }
+                    MenuItem(tr("Non mi interessa questo brano"), Icons.Filled.ThumbDown) { menu = false; onHide(false) }
                     val artist = track.albumArtistName ?: track.artistNames
-                    if (artist != null) MenuItem("Non suggerirmi più $artist", Icons.Filled.PersonOff) { menu = false; onHide(true) }
+                    if (artist != null) MenuItem(tr("Non suggerirmi più %s", artist), Icons.Filled.PersonOff) { menu = false; onHide(true) }
                 }
             }
         }
@@ -497,9 +498,9 @@ private fun TrackRowContent(track: Track, showsCover: Boolean, leading: String?,
             if (line != null) Text(line, style = MaterialTheme.typography.bodySmall, color = Secondary.copy(alpha = alpha), maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (note != null) Text(note, fontSize = 12.sp, color = Jade.copy(alpha = alpha), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (track.isFavorite) Icon(Icons.Filled.Favorite, "Piaciuto", tint = Jade, modifier = Modifier.size(14.dp))
+        if (track.isFavorite) Icon(Icons.Filled.Favorite, tr("Piaciuto"), tint = Jade, modifier = Modifier.size(14.dp))
         when (state) {
-            Download.DONE -> Icon(Icons.Filled.ArrowCircleDown, "Scaricato", tint = Secondary, modifier = Modifier.size(14.dp))
+            Download.DONE -> Icon(Icons.Filled.ArrowCircleDown, tr("Scaricato"), tint = Secondary, modifier = Modifier.size(14.dp))
             Download.QUEUED -> {
                 val p = model.downloads.progress[track.id] ?: 0.0
                 CircularProgressIndicator(progress = { p.toFloat() }, modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
@@ -538,9 +539,9 @@ private fun TrackSwipes(track: Track, modifier: Modifier, content: @Composable (
                 contentAlignment = if (start) Alignment.CenterStart else Alignment.CenterEnd,
             ) {
                 if (start) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.AutoMirrored.Filled.QueueMusic, null, tint = Color.Black); Spacer(Modifier.width(8.dp)); Text("Riproduci dopo", color = Color.Black)
+                    Icon(Icons.AutoMirrored.Filled.QueueMusic, null, tint = Color.Black); Spacer(Modifier.width(8.dp)); Text(tr("Riproduci dopo"), color = Color.Black)
                 }
-                if (end) Icon(if (track.isFavorite) Icons.Filled.HeartBroken else Icons.Filled.Favorite, if (track.isFavorite) "Non mi piace più" else "Mi piace", tint = Color.White)
+                if (end) Icon(if (track.isFavorite) Icons.Filled.HeartBroken else Icons.Filled.Favorite, if (track.isFavorite) tr("Non mi piace più") else tr("Mi piace"), tint = Color.White)
             }
         },
         content = { content() },
@@ -561,26 +562,26 @@ fun TrackActionItems(track: Track, onDismiss: () -> Unit, showsNavigation: Boole
     val scope = rememberCoroutineScope()
     val state = model.downloads.states[track.id]
     fun act(block: () -> Unit) { onDismiss(); block() }
-    MenuItem("Riproduci dopo", Icons.AutoMirrored.Filled.QueueMusic) { act { model.playNext(listOf(track)) } }
-    MenuItem("Aggiungi in coda", Icons.AutoMirrored.Filled.PlaylistAdd) { act { model.addToQueue(listOf(track)) } }
+    MenuItem(tr("Riproduci dopo"), Icons.AutoMirrored.Filled.QueueMusic) { act { model.playNext(listOf(track)) } }
+    MenuItem(tr("Aggiungi in coda"), Icons.AutoMirrored.Filled.PlaylistAdd) { act { model.addToQueue(listOf(track)) } }
     if (!model.isOffline) {
-        MenuItem("Avvia radio", Icons.Filled.Radio) { act { scope.launch { model.startRadio(AppModel.RadioSeed.FromTrack(track)) } } }
+        MenuItem(tr("Avvia radio"), Icons.Filled.Radio) { act { scope.launch { model.startRadio(AppModel.RadioSeed.FromTrack(track)) } } }
     }
     HorizontalDivider()
-    MenuItem(if (track.isFavorite) "Non mi piace più" else "Mi piace", if (track.isFavorite) Icons.Filled.HeartBroken else Icons.Filled.FavoriteBorder) {
+    MenuItem(if (track.isFavorite) tr("Non mi piace più") else tr("Mi piace"), if (track.isFavorite) Icons.Filled.HeartBroken else Icons.Filled.FavoriteBorder) {
         act { scope.launch { model.toggleFavorite(track) } }
     }
     if (state == null || state == Download.FAILED) {
-        MenuItem("Scarica", Icons.Outlined.ArrowCircleDown) { act { model.downloads.download(listOf(track)) } }
+        MenuItem(tr("Scarica"), Icons.Outlined.ArrowCircleDown) { act { model.downloads.download(listOf(track)) } }
     } else {
-        MenuItem(if (state == Download.DONE) "Rimuovi download" else "Annulla download", Icons.Filled.Delete, destructive = true) {
+        MenuItem(if (state == Download.DONE) tr("Rimuovi download") else tr("Annulla download"), Icons.Filled.Delete, destructive = true) {
             act { model.downloads.remove(listOf(track)) }
         }
     }
     if (showsNavigation) {
         HorizontalDivider()
-        if (track.albumId != null) MenuItem("Vai all'album", Icons.Filled.Album) { act { model.openAlbum(track) } }
-        MenuItem("Vai all'artista", Icons.Filled.Mic) { act { model.openArtist(track) } }
+        if (track.albumId != null) MenuItem(tr("Vai all'album"), Icons.Filled.Album) { act { model.openAlbum(track) } }
+        MenuItem(tr("Vai all'artista"), Icons.Filled.Mic) { act { model.openArtist(track) } }
     }
 }
 
@@ -603,17 +604,17 @@ fun DownloadButton(tracks: List<Track>) {
     Box {
         when (state) {
             DownloadManager.CollectionState.NONE ->
-                IconButton(onClick = { model.downloads.download(tracks) }, enabled = tracks.isNotEmpty()) { Icon(Icons.Outlined.ArrowCircleDown, "Scarica") }
+                IconButton(onClick = { model.downloads.download(tracks) }, enabled = tracks.isNotEmpty()) { Icon(Icons.Outlined.ArrowCircleDown, tr("Scarica")) }
             DownloadManager.CollectionState.DOWNLOADING ->
-                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.Downloading, "Download in corso", tint = Jade) }
+                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.Downloading, tr("Download in corso"), tint = Jade) }
             DownloadManager.CollectionState.DONE ->
-                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.DownloadForOffline, "Scaricato", tint = Jade) }
+                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.DownloadForOffline, tr("Scaricato"), tint = Jade) }
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             if (state == DownloadManager.CollectionState.DOWNLOADING) {
-                MenuItem("Annulla download", Icons.Filled.Close, destructive = true) { menu = false; model.downloads.remove(tracks) }
+                MenuItem(tr("Annulla download"), Icons.Filled.Close, destructive = true) { menu = false; model.downloads.remove(tracks) }
             } else {
-                MenuItem("Rimuovi download", Icons.Filled.Delete, destructive = true) { menu = false; model.downloads.remove(tracks) }
+                MenuItem(tr("Rimuovi download"), Icons.Filled.Delete, destructive = true) { menu = false; model.downloads.remove(tracks) }
             }
         }
     }
@@ -624,11 +625,11 @@ fun DownloadButton(tracks: List<Track>) {
 fun CollectionMoreButton(tracks: List<Track>, radio: (() -> Unit)? = null) {
     var menu by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { menu = true }, enabled = tracks.isNotEmpty()) { Icon(Icons.Filled.MoreHoriz, "Altro") }
+        IconButton(onClick = { menu = true }, enabled = tracks.isNotEmpty()) { Icon(Icons.Filled.MoreHoriz, tr("Altro")) }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            MenuItem("Riproduci dopo", Icons.AutoMirrored.Filled.QueueMusic) { menu = false; model.playNext(tracks) }
-            MenuItem("Aggiungi in coda", Icons.AutoMirrored.Filled.PlaylistAdd) { menu = false; model.addToQueue(tracks) }
-            if (radio != null && !model.isOffline) MenuItem("Avvia radio", Icons.Filled.Radio) { menu = false; radio() }
+            MenuItem(tr("Riproduci dopo"), Icons.AutoMirrored.Filled.QueueMusic) { menu = false; model.playNext(tracks) }
+            MenuItem(tr("Aggiungi in coda"), Icons.AutoMirrored.Filled.PlaylistAdd) { menu = false; model.addToQueue(tracks) }
+            if (radio != null && !model.isOffline) MenuItem(tr("Avvia radio"), Icons.Filled.Radio) { menu = false; radio() }
         }
     }
 }
@@ -654,7 +655,7 @@ fun LabeledRow(title: String, value: String? = null, modifier: Modifier = Modifi
 
 /** Green "Ok" or orange "Non raggiungibile". */
 @Composable
-fun StatusDot(ok: Boolean, okText: String = "Ok", badText: String = "Non raggiungibile") {
+fun StatusDot(ok: Boolean, okText: String = tr("Ok"), badText: String = tr("Non raggiungibile")) {
     val color = if (ok) StatusGreen else StatusOrange
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(color))

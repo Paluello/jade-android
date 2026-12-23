@@ -91,6 +91,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import me.paluello.jade.core.i18n.tr
 import me.paluello.jade.core.jellyfin.Lyrics
 import me.paluello.jade.core.logic.Format
 import me.paluello.jade.player.PlayerModel
@@ -121,7 +122,7 @@ fun MiniPlayer(open: () -> Unit) {
     ) {
         Artwork(player.currentAlbum?.id, player.currentAlbum?.imageTag, Modifier.size(40.dp), cornerRadius = 6.dp, pixelSize = 120)
         Column(Modifier.weight(1f)) {
-            Text(track?.name ?: "Niente in riproduzione", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(track?.name ?: tr("Niente in riproduzione"), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             track?.artistLine?.let {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     if (model.jamHost.isOpen) JamSymbol()
@@ -130,15 +131,15 @@ fun MiniPlayer(open: () -> Unit) {
             }
         }
         IconButton(onClick = { player.togglePlayPause() }, enabled = track != null) {
-            Icon(if (player.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (player.isPlaying) "Pausa" else "Riproduci")
+            Icon(if (player.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (player.isPlaying) tr("Pausa") else tr("Riproduci"))
         }
         if (track != null) {
             IconButton(onClick = { scope.launch { model.toggleFavorite(track) } }) {
-                Icon(if (player.currentLiked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, if (player.currentLiked) "Non mi piace più" else "Mi piace",
+                Icon(if (player.currentLiked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, if (player.currentLiked) tr("Non mi piace più") else tr("Mi piace"),
                     tint = if (player.currentLiked) Jade else Color.White)
             }
         }
-        IconButton(onClick = { player.next() }, enabled = player.hasNext) { Icon(Icons.Filled.SkipNext, "Successivo") }
+        IconButton(onClick = { player.next() }, enabled = player.hasNext) { Icon(Icons.Filled.SkipNext, tr("Successivo")) }
     }
 }
 
@@ -160,7 +161,7 @@ fun PlayerScreen(initialMode: PlayerMode = PlayerMode.SONG, close: () -> Unit) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 28.dp).padding(bottom = 12.dp)) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 IconButton(onClick = close, modifier = Modifier.align(if (inJam) Alignment.CenterStart else Alignment.Center)) {
-                    Icon(Icons.Filled.KeyboardArrowDown, "Chiudi", tint = Secondary)
+                    Icon(Icons.Filled.KeyboardArrowDown, tr("Chiudi"), tint = Secondary)
                 }
                 if (inJam) JamBadge(model.jamHost.guests.size + 1) { showsJam = true }
             }
@@ -203,19 +204,19 @@ private fun TitleMenu(compact: Boolean, modifier: Modifier) {
     var showsJam by remember { mutableStateOf(false) }
     Box(modifier) {
         Column(Modifier.fillMaxWidth().clickable { menu = true }, verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp)) {
-            Text(track?.name ?: "Niente in riproduzione", color = Color.White, fontWeight = FontWeight.Bold, fontSize = if (compact) 17.sp else 24.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(track?.name ?: tr("Niente in riproduzione"), color = Color.White, fontWeight = FontWeight.Bold, fontSize = if (compact) 17.sp else 24.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(track?.artistLine ?: "", color = Color.White.copy(alpha = 0.6f), fontSize = if (compact) 15.sp else 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             if (track != null) {
-                if (track.albumId != null) MenuItem("Vai all'album", Icons.Filled.Album) { menu = false; model.openAlbum(track) }
-                MenuItem("Vai all'artista", Icons.Filled.Mic) { menu = false; model.openArtist(track) }
+                if (track.albumId != null) MenuItem(tr("Vai all'album"), Icons.Filled.Album) { menu = false; model.openAlbum(track) }
+                MenuItem(tr("Vai all'artista"), Icons.Filled.Mic) { menu = false; model.openArtist(track) }
                 HorizontalDivider()
                 TrackActionItems(track, onDismiss = { menu = false }, showsNavigation = false)
                 HorizontalDivider()
             }
             val host = model.jamHost
-            MenuItem(if (host.isOpen) "Ascolta insieme · ${host.guests.size}" else "Ascolta insieme", Icons.Filled.Groups) { menu = false; showsJam = true }
+            MenuItem(if (host.isOpen) tr("Ascolta insieme · %s", host.guests.size) else tr("Ascolta insieme"), Icons.Filled.Groups) { menu = false; showsJam = true }
         }
     }
     if (showsJam) me.paluello.jade.ui.jam.JamHostSheet { showsJam = false }
@@ -228,7 +229,7 @@ private fun Heart() {
     val track = player.current ?: return
     val liked = player.currentLiked
     IconButton(onClick = { scope.launch { model.toggleFavorite(track) } }, modifier = Modifier.size(44.dp)) {
-        Icon(if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, if (liked) "Non mi piace più" else "Mi piace", tint = Jade, modifier = Modifier.size(28.dp))
+        Icon(if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, if (liked) tr("Non mi piace più") else tr("Mi piace"), tint = Jade, modifier = Modifier.size(28.dp))
     }
 }
 
@@ -260,14 +261,14 @@ private fun Controls(large: Boolean, modifier: Modifier) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
         ShuffleButton()
         IconButton(onClick = { player.previous() }, enabled = enabled, modifier = Modifier.size(56.dp)) {
-            Icon(Icons.Filled.SkipPrevious, "Precedente", tint = Color.White, modifier = Modifier.size(if (large) 44.dp else 36.dp))
+            Icon(Icons.Filled.SkipPrevious, tr("Precedente"), tint = Color.White, modifier = Modifier.size(if (large) 44.dp else 36.dp))
         }
         IconButton(onClick = { player.togglePlayPause() }, enabled = enabled, modifier = Modifier.size(72.dp)) {
-            Icon(if (player.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (player.isPlaying) "Pausa" else "Riproduci",
+            Icon(if (player.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (player.isPlaying) tr("Pausa") else tr("Riproduci"),
                 tint = Color.White, modifier = Modifier.size(if (large) 60.dp else 48.dp))
         }
         IconButton(onClick = { player.next() }, enabled = enabled && player.canGoNext, modifier = Modifier.size(56.dp)) {
-            Icon(Icons.Filled.SkipNext, "Successivo", tint = if (player.canGoNext) Color.White else Secondary, modifier = Modifier.size(if (large) 44.dp else 36.dp))
+            Icon(Icons.Filled.SkipNext, tr("Successivo"), tint = if (player.canGoNext) Color.White else Secondary, modifier = Modifier.size(if (large) 44.dp else 36.dp))
         }
         RepeatButton()
     }
@@ -278,9 +279,9 @@ private fun Controls(large: Boolean, modifier: Modifier) {
 private fun ShuffleButton() {
     val mode = model.player.shuffleMode
     val label = when (mode) {
-        PlayerModel.ShuffleMode.OFF -> "Casuale disattivato"
-        PlayerModel.ShuffleMode.ON -> "Casuale"
-        PlayerModel.ShuffleMode.SMART -> "Casuale intelligente"
+        PlayerModel.ShuffleMode.OFF -> tr("Casuale disattivato")
+        PlayerModel.ShuffleMode.ON -> tr("Casuale")
+        PlayerModel.ShuffleMode.SMART -> tr("Casuale intelligente")
     }
     IconButton(onClick = { model.player.cycleShuffle(!model.isOffline) }, modifier = Modifier.size(44.dp)) {
         Box(contentAlignment = Alignment.Center) {
@@ -296,9 +297,9 @@ private fun ShuffleButton() {
 private fun RepeatButton() {
     val mode = model.player.repeatMode
     val label = when (mode) {
-        PlayerModel.RepeatMode.OFF -> "Ripeti disattivato"
-        PlayerModel.RepeatMode.ALL -> "Ripeti tutto"
-        PlayerModel.RepeatMode.ONE -> "Ripeti il brano"
+        PlayerModel.RepeatMode.OFF -> tr("Ripeti disattivato")
+        PlayerModel.RepeatMode.ALL -> tr("Ripeti tutto")
+        PlayerModel.RepeatMode.ONE -> tr("Ripeti il brano")
     }
     IconButton(onClick = { model.player.cycleRepeat() }, modifier = Modifier.size(44.dp)) {
         Box(contentAlignment = Alignment.Center) {
@@ -324,16 +325,16 @@ private fun BottomBar(mode: PlayerMode, toggle: (PlayerMode) -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(if (player.isLocal) Icons.Filled.DownloadForOffline else Icons.Filled.Radio, null, tint = Secondary, modifier = Modifier.size(12.dp))
                 Spacer(Modifier.size(4.dp))
-                Text(if (player.isLocal) "Sul dispositivo" else "Streaming", fontSize = 12.sp, color = Secondary)
+                Text(if (player.isLocal) tr("Sul dispositivo") else tr("Streaming"), fontSize = 12.sp, color = Secondary)
             }
             IconButton(onClick = { showOutputSwitcher(context) }, modifier = Modifier.size(44.dp)) {
-                Icon(Icons.Filled.SpeakerGroup, "Scegli dove ascoltare", tint = Color.White)
+                Icon(Icons.Filled.SpeakerGroup, tr("Scegli dove ascoltare"), tint = Color.White)
             }
         }
         Row(Modifier.fillMaxWidth()) {
-            ModeButton(mode == PlayerMode.LYRICS, Icons.Filled.FormatQuote, "Testo") { toggle(PlayerMode.LYRICS) }
+            ModeButton(mode == PlayerMode.LYRICS, Icons.Filled.FormatQuote, tr("Testo")) { toggle(PlayerMode.LYRICS) }
             Spacer(Modifier.weight(1f))
-            ModeButton(mode == PlayerMode.QUEUE, Icons.AutoMirrored.Filled.FormatListBulleted, "In coda") { toggle(PlayerMode.QUEUE) }
+            ModeButton(mode == PlayerMode.QUEUE, Icons.AutoMirrored.Filled.FormatListBulleted, tr("In coda")) { toggle(PlayerMode.QUEUE) }
         }
     }
 }
@@ -367,20 +368,20 @@ private fun QueueContent() {
         item {
             Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row {
-                    Text("Prossimi brani", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f))
+                    Text(tr("Prossimi brani"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f))
                     Text(Format.totalMinutes(upcoming.map { it.durationSeconds }), color = Secondary)
                 }
                 if (player.shuffleMode == PlayerModel.ShuffleMode.SMART) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.AutoAwesome, null, tint = Secondary, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.size(6.dp))
-                        Text("Casuale intelligente: ogni tre brani uno consigliato dalla tua libreria. Scorri per toglierlo.", fontSize = 13.sp, color = Secondary)
+                        Text(tr("Casuale intelligente: ogni tre brani uno consigliato dalla tua libreria. Scorri per toglierlo."), fontSize = 13.sp, color = Secondary)
                     }
                 }
             }
         }
         if (upcoming.isEmpty()) item {
-            EmptyState("Nient'altro in coda", Icons.AutoMirrored.Filled.FormatListBulleted, "Tieni premuto un brano o scorri verso destra per aggiungerlo.")
+            EmptyState(tr("Nient'altro in coda"), Icons.AutoMirrored.Filled.FormatListBulleted, tr("Tieni premuto un brano o scorri verso destra per aggiungerlo."))
         }
         itemsIndexed(upcoming) { i, track ->
             val isDragged = i == dragged
@@ -395,11 +396,11 @@ private fun QueueContent() {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.weight(1f)) {
                                 TrackRow(track, player.queue, showsCover = true, swipes = false, showsMore = true,
-                                    tag = if (track.id in player.suggestedIds) "Consigliato" else null,
+                                    tag = if (track.id in player.suggestedIds) tr("Consigliato") else null,
                                     onTap = { player.jump(player.index + 1 + i) })
                             }
                             Icon(
-                                Icons.Filled.DragHandle, "Sposta", tint = Secondary,
+                                Icons.Filled.DragHandle, tr("Sposta"), tint = Secondary,
                                 modifier = Modifier.size(44.dp).padding(10.dp).pointerInput(upcoming.size) {
                                     detectDragGesturesAfterLongPress(
                                         onDragStart = { dragged = i; offset = 0f },
@@ -461,7 +462,7 @@ private fun LyricsContent() {
     val l = lyrics
     when {
         loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        l == null -> EmptyState("Nessun testo", Icons.Filled.FormatQuote, if (model.isOffline) "I testi si caricano quando sei online." else "Jellyfin non ha il testo di questo brano.")
+        l == null -> EmptyState(tr("Nessun testo"), Icons.Filled.FormatQuote, if (model.isOffline) tr("I testi si caricano quando sei online.") else tr("Jellyfin non ha il testo di questo brano."))
         else -> {
             val active = l.activeLine(player.currentTime + 0.2)
             val state = rememberLazyListState()
@@ -506,7 +507,7 @@ private fun DoubtfulLyricsNote(text: String) {
     ) {
         Icon(Icons.Filled.Warning, null, tint = Jade)
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("Forse non è il testo giusto", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            Text(tr("Forse non è il testo giusto"), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
             Text(text, color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
         }
     }

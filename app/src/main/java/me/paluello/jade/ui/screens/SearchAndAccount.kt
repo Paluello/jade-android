@@ -50,6 +50,7 @@ import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import me.paluello.jade.BuildConfig
+import me.paluello.jade.core.i18n.tr
 import me.paluello.jade.core.jellyfin.ServerAddress
 import me.paluello.jade.core.logic.Format
 import me.paluello.jade.data.SearchResults
@@ -94,15 +95,15 @@ fun SearchScreen() {
         results = runCatching { model.library?.search(text) }.getOrNull() ?: SearchResults()
     }
 
-    Page("Ricerca") { padding ->
+    Page(tr("Ricerca")) { padding ->
         Column(Modifier.padding(padding)) {
-            FilterField(text, { text = it }, "Artisti, album, brani, testi", onSubmit = { remember(text) })
+            FilterField(text, { text = it }, tr("Artisti, album, brani, testi"), onSubmit = { remember(text) })
             LazyColumn(Modifier.fillMaxSize()) {
                 if (text.isBlank()) {
                     if (recent.isNotEmpty()) {
                         item {
-                            SectionHeader("Ricerche recenti") {
-                                TextButton(onClick = { recent = emptyList(); model.settings.recentSearches = emptyList() }) { Text("Cancella", fontSize = 13.sp) }
+                            SectionHeader(tr("Ricerche recenti")) {
+                                TextButton(onClick = { recent = emptyList(); model.settings.recentSearches = emptyList() }) { Text(tr("Cancella"), fontSize = 13.sp) }
                             }
                         }
                         items(recent) { term ->
@@ -114,9 +115,9 @@ fun SearchScreen() {
                 } else if (results.isEmpty) {
                     item {
                         EmptyState(
-                            "Nessun risultato per “$text”", Icons.Filled.Search,
-                            if (connected) "Non è nella tua libreria. Puoi cercarlo online e chiederlo a Jade-Server."
-                            else "Controlla come l'hai scritto, o prova con meno parole.",
+                            tr("Nessun risultato per “%s”", text), Icons.Filled.Search,
+                            if (connected) tr("Non è nella tua libreria. Puoi cercarlo online e chiederlo a Jade-Server.")
+                            else tr("Controlla come l'hai scritto, o prova con meno parole."),
                         ) {
                             if (connected) OnlineSearchButton(text) { remember(text) }
                         }
@@ -124,11 +125,11 @@ fun SearchScreen() {
                 } else {
                     if (connected) item { Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { OnlineSearchButton(text) { remember(text) } } }
                     if (results.artists.isNotEmpty()) {
-                        item { SectionHeader("Artisti") }
+                        item { SectionHeader(tr("Artisti")) }
                         items(results.artists, key = { "ar" + it.id }) { a -> ArtistRow(a) { remember(text); navigator.push(Route.ArtistPage(a)) } }
                     }
                     if (results.albums.isNotEmpty()) {
-                        item { SectionHeader("Album") }
+                        item { SectionHeader(tr("Album")) }
                         items(results.albums, key = { "al" + it.id }) { album ->
                             Row(
                                 Modifier.fillMaxWidth().clickable { remember(text); navigator.push(Route.AlbumPage(album)) }.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -143,15 +144,15 @@ fun SearchScreen() {
                         }
                     }
                     if (results.playlists.isNotEmpty()) {
-                        item { SectionHeader("Playlist") }
+                        item { SectionHeader(tr("Playlist")) }
                         items(results.playlists, key = { "pl" + it.id }) { p -> PlaylistRow(p) { remember(text); navigator.push(Route.PlaylistPage(p)) } }
                     }
                     if (results.tracks.isNotEmpty() || results.lyricMatches.isNotEmpty()) {
-                        item { SectionHeader("Brani") }
+                        item { SectionHeader(tr("Brani")) }
                         items(results.tracks, key = { "tr" + it.id }) { TrackRow(it, listOf(it), showsCover = true) }
                         // Found inside the lyrics: the matching line instead of the artist, and a "Nel testo" tag.
                         items(results.lyricMatches, key = { "ly" + it.track.id }) { m ->
-                            TrackRow(m.track, listOf(m.track), showsCover = true, subtitle = "“${m.line}”", tag = "Nel testo")
+                            TrackRow(m.track, listOf(m.track), showsCover = true, subtitle = "“${m.line}”", tag = tr("Nel testo"))
                         }
                     }
                 }
@@ -168,7 +169,7 @@ fun AccountScreen() {
     var confirmsDeleteDownloads by remember { mutableStateOf(false) }
     var confirmsSignOut by remember { mutableStateOf(false) }
 
-    Page("Account") { padding ->
+    Page(tr("Account")) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             model.session?.let { session ->
                 FormSection {
@@ -181,32 +182,32 @@ fun AccountScreen() {
                             Text(session.userName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             Text(ServerAddress.host(session.baseUrl), style = MaterialTheme.typography.bodySmall, color = Secondary)
                         }
-                        StatusDot(!model.isOffline, "Online", "Offline")
+                        StatusDot(!model.isOffline, tr("Online"), tr("Offline"))
                     }
                 }
             }
 
-            FormSection("Libreria", "La ricerca guarda anche dentro i testi delle canzoni, anche senza connessione.") {
-                FormButton("Aggiorna libreria", Icons.Filled.Refresh, enabled = !model.isSyncing) { model.syncInBackground(full = true) }
+            FormSection(tr("Libreria"), tr("La ricerca guarda anche dentro i testi delle canzoni, anche senza connessione.")) {
+                FormButton(tr("Aggiorna libreria"), Icons.Filled.Refresh, enabled = !model.isSyncing) { model.syncInBackground(full = true) }
                 if (model.isSyncing) SyncProgressRow()
-                if (model.lyricsCount > 0) LabeledRow("Testi sul dispositivo", "${model.lyricsCount}")
+                if (model.lyricsCount > 0) LabeledRow(tr("Testi sul dispositivo"), "${model.lyricsCount}")
             }
 
-            FormSection("Download", "I brani scaricati si ascoltano anche senza connessione. Si scarica il file originale, nella qualità del server.") {
-                LabeledRow("Spazio usato", Format.bytes(downloads.downloadedBytes))
-                if (downloads.activeCount > 0) LabeledRow("In download", "${downloads.activeCount}")
-                if (downloads.failedCount > 0) FormButton("Riprova i ${downloads.failedCount} non riusciti", Icons.Filled.Refresh) { downloads.retryFailed() }
-                FormButton("Elimina tutti i download", Icons.Filled.Delete, destructive = true, enabled = downloads.states.isNotEmpty()) { confirmsDeleteDownloads = true }
+            FormSection(tr("Download"), tr("I brani scaricati si ascoltano anche senza connessione. Si scarica il file originale, nella qualità del server.")) {
+                LabeledRow(tr("Spazio usato"), Format.bytes(downloads.downloadedBytes))
+                if (downloads.activeCount > 0) LabeledRow(tr("In download"), "${downloads.activeCount}")
+                if (downloads.failedCount > 0) FormButton(tr("Riprova i %s non riusciti", downloads.failedCount), Icons.Filled.Refresh) { downloads.retryFailed() }
+                FormButton(tr("Elimina tutti i download"), Icons.Filled.Delete, destructive = true, enabled = downloads.states.isNotEmpty()) { confirmsDeleteDownloads = true }
             }
 
             JadeServerSection()
 
             AppIconSection()
 
-            FormSection("Jade") { LabeledRow("Versione", BuildConfig.VERSION_NAME) }
+            FormSection("Jade") { LabeledRow(tr("Versione"), BuildConfig.VERSION_NAME) }
 
             FormSection {
-                FormButton("Esci", destructive = true) { confirmsSignOut = true }
+                FormButton(tr("Esci"), destructive = true) { confirmsSignOut = true }
             }
         }
     }
@@ -214,24 +215,24 @@ fun AccountScreen() {
     if (confirmsDeleteDownloads) {
         AlertDialog(
             onDismissRequest = { confirmsDeleteDownloads = false },
-            title = { Text("Eliminare tutti i brani scaricati?") },
-            confirmButton = { TextButton(onClick = { confirmsDeleteDownloads = false; scope.launch { downloads.removeAll() } }) { Text("Elimina", color = Danger) } },
-            dismissButton = { TextButton(onClick = { confirmsDeleteDownloads = false }) { Text("Annulla") } },
+            title = { Text(tr("Eliminare tutti i brani scaricati?")) },
+            confirmButton = { TextButton(onClick = { confirmsDeleteDownloads = false; scope.launch { downloads.removeAll() } }) { Text(tr("Elimina"), color = Danger) } },
+            dismissButton = { TextButton(onClick = { confirmsDeleteDownloads = false }) { Text(tr("Annulla")) } },
         )
     }
     if (confirmsSignOut) {
         val done = downloads.doneCount
         AlertDialog(
             onDismissRequest = { confirmsSignOut = false },
-            title = { Text("Uscire da Jade?") },
+            title = { Text(tr("Uscire da Jade?")) },
             text = {
                 Text(
-                    if (done > 0) "I $done brani scaricati (${Format.bytes(downloads.downloadedBytes)}) verranno eliminati da questo telefono. Potrai riscaricarli dopo aver fatto di nuovo l'accesso."
-                    else "La libreria locale viene cancellata; torna al prossimo accesso.",
+                    if (done > 0) tr("I %s brani scaricati (%s) verranno eliminati da questo telefono. Potrai riscaricarli dopo aver fatto di nuovo l'accesso.", done, Format.bytes(downloads.downloadedBytes))
+                    else tr("La libreria locale viene cancellata; torna al prossimo accesso."),
                 )
             },
-            confirmButton = { TextButton(onClick = { confirmsSignOut = false; model.signOut() }) { Text(if (done > 0) "Esci ed elimina i download" else "Esci", color = Danger) } },
-            dismissButton = { TextButton(onClick = { confirmsSignOut = false }) { Text("Annulla") } },
+            confirmButton = { TextButton(onClick = { confirmsSignOut = false; model.signOut() }) { Text(if (done > 0) tr("Esci ed elimina i download") else tr("Esci"), color = Danger) } },
+            dismissButton = { TextButton(onClick = { confirmsSignOut = false }) { Text(tr("Annulla")) } },
         )
     }
 }
@@ -245,7 +246,7 @@ fun SyncProgressRow() {
         val fraction = model.syncFraction
         if (fraction != null) LinearProgressIndicator(progress = { fraction.toFloat() }, modifier = Modifier.fillMaxWidth(), color = Jade)
         else LinearProgressIndicator(Modifier.fillMaxWidth(), color = Jade)
-        Text("Puoi uscire dall'app: continua in sottofondo e, se si ferma, riprende da dove era arrivata.",
+        Text(tr("Puoi uscire dall'app: continua in sottofondo e, se si ferma, riprende da dove era arrivata."),
             style = MaterialTheme.typography.labelSmall, color = Secondary)
     }
 }

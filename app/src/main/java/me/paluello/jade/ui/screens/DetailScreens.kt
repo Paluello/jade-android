@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
 import me.paluello.jade.AppModel
+import me.paluello.jade.core.i18n.tr
 import me.paluello.jade.core.logic.Format
 import me.paluello.jade.data.Album
 import me.paluello.jade.data.Artist
@@ -154,30 +155,30 @@ fun ArtistDetailScreen(artist: Artist) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 18.dp), verticalAlignment = Alignment.Bottom) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(artist.name, color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 42.sp)
-                        Text(if (albums.size == 1) "1 album" else "${albums.size} album", color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.bodyMedium)
+                        Text(if (albums.size == 1) tr("1 album") else tr("%s album", albums.size), color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.bodyMedium)
                     }
                     val glass = IconButtonDefaults.iconButtonColors(containerColor = Color.White.copy(alpha = 0.18f), contentColor = Color.White)
                     if (!model.isOffline) {
                         IconButton(onClick = { scope.launch { model.startRadio(AppModel.RadioSeed.FromArtist(artist)) } }, colors = glass, modifier = Modifier.size(48.dp)) {
-                            Icon(Icons.Filled.Radio, "Avvia radio")
+                            Icon(Icons.Filled.Radio, tr("Avvia radio"))
                         }
                         Spacer(Modifier.size(8.dp))
                     }
-                    IconButton(onClick = { playAll(true) }, colors = glass, modifier = Modifier.size(48.dp)) { Icon(Icons.Filled.Shuffle, "Casuale") }
+                    IconButton(onClick = { playAll(true) }, colors = glass, modifier = Modifier.size(48.dp)) { Icon(Icons.Filled.Shuffle, tr("Casuale")) }
                     Spacer(Modifier.size(8.dp))
                     IconButton(
                         onClick = { playAll(false) },
                         colors = IconButtonDefaults.iconButtonColors(containerColor = Jade, contentColor = Color.Black),
                         modifier = Modifier.size(56.dp),
-                    ) { Icon(Icons.Filled.PlayArrow, "Riproduci", modifier = Modifier.size(32.dp)) }
+                    ) { Icon(Icons.Filled.PlayArrow, tr("Riproduci"), modifier = Modifier.size(32.dp)) }
                 }
             }
 
             if (topTracks.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Brani più ascoltati", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 16.dp))
+                    Text(tr("Brani più ascoltati"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 16.dp))
                     topTracks.forEachIndexed { i, track ->
-                        val album = track.albumId?.let { albumNames[it] } ?: "Singolo"
+                        val album = track.albumId?.let { albumNames[it] } ?: tr("Singolo")
                         TrackRow(track, topTracks, showsCover = true, subtitle = "$album · ${track.artistLine ?: artist.name}", showsMore = true)
                         if (i < topTracks.lastIndex) HorizontalDivider(Modifier.padding(start = 72.dp), color = Color.White.copy(alpha = 0.08f))
                     }
@@ -187,9 +188,9 @@ fun ArtistDetailScreen(artist: Artist) {
             if (albums.isNotEmpty()) {
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Album", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Text(tr("Album"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                         if (albums.size > 4 || looseTracks.isNotEmpty()) {
-                            TextButton(onClick = { navigator.push(Route.Discography(artist)) }) { Text("Vedi tutto", fontWeight = FontWeight.SemiBold) }
+                            TextButton(onClick = { navigator.push(Route.Discography(artist)) }) { Text(tr("Vedi tutto"), fontWeight = FontWeight.SemiBold) }
                         }
                     }
                     AlbumGrid(latest.take(4), showsArtist = false)
@@ -201,14 +202,14 @@ fun ArtistDetailScreen(artist: Artist) {
             }
 
             if (albums.isEmpty() && looseTracks.isEmpty()) {
-                EmptyState("Ancora niente qui", Icons.Filled.Mic, "Gli album di ${artist.name} compaiono dopo la sincronizzazione.")
+                EmptyState(tr("Ancora niente qui"), Icons.Filled.Mic, tr("Gli album di %s compaiono dopo la sincronizzazione.", artist.name))
             }
         }
         IconButton(
             onClick = { navigator.pop() },
             colors = IconButtonDefaults.iconButtonColors(containerColor = Color.Black.copy(alpha = 0.35f), contentColor = Color.White),
             modifier = Modifier.statusBarsPadding().padding(8.dp).clip(CircleShape),
-        ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Indietro") }
+        ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Indietro")) }
     }
 }
 
@@ -221,11 +222,11 @@ fun DiscographyScreen(artist: Artist) {
         looseTracks = runCatching { model.library?.looseTracks(artist.id) }.getOrNull().orEmpty()
         albums = runCatching { model.library?.dao?.albumsOfArtist(artist.id) }.getOrNull().orEmpty()
     }
-    Page("Discografia") { padding ->
+    Page(tr("Discografia")) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
             AlbumGrid(albums.sortedByDescending { it.year ?: 0 }, Modifier.padding(horizontal = 16.dp), showsArtist = false)
             if (looseTracks.isNotEmpty()) {
-                Text("Brani", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 16.dp))
+                Text(tr("Brani"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 16.dp))
                 Column { looseTracks.forEach { TrackRow(it, looseTracks, showsCover = true) } }
             }
         }

@@ -49,6 +49,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import me.paluello.jade.AppModel
+import me.paluello.jade.core.i18n.tr
+import me.paluello.jade.core.i18n.trKey
 import me.paluello.jade.core.server.HiddenSuggestion
 import me.paluello.jade.core.server.LibraryHealth
 import me.paluello.jade.core.server.PlaysSummary
@@ -80,8 +82,8 @@ fun LearningCard() {
     ) {
         Icon(Icons.Filled.AutoAwesome, null, tint = Jade)
         Column {
-            Text("Per te", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text("Jade sta imparando i tuoi gusti. Ascolta un po' di musica e qui compariranno i suggerimenti.", style = MaterialTheme.typography.bodyMedium, color = Secondary)
+            Text(tr("Per te"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(tr("Jade sta imparando i tuoi gusti. Ascolta un po' di musica e qui compariranno i suggerimenti."), style = MaterialTheme.typography.bodyMedium, color = Secondary)
         }
     }
 }
@@ -107,31 +109,31 @@ fun SuggestionSettingsScreen() {
         }
     }
 
-    Page("Suggerimenti") { padding ->
+    Page(tr("Suggerimenti")) { padding ->
         LazyColumn(Modifier.padding(padding).fillMaxSize()) {
             item {
-                FormSection("I tuoi ascolti", "Contano gli ascolti di almeno 30 secondi e di metà brano (o 4 minuti). Restano sul tuo Jade-Server e non vengono mandati a nessuno.") {
+                FormSection(tr("I tuoi ascolti"), tr("Contano gli ascolti di almeno 30 secondi e di metà brano (o 4 minuti). Restano sul tuo Jade-Server e non vengono mandati a nessuno.")) {
                     val s = summary
                     if (s == null) Loading() else {
-                        LabeledRow("Ascolti ricevuti", "${s.counted}")
-                        LabeledRow("Nelle ultime 24 ore", "${s.countedLast24h}")
-                        LabeledRow("Saltati", "${s.skipped}")
+                        LabeledRow(tr("Ascolti ricevuti"), "${s.counted}")
+                        LabeledRow(tr("Nelle ultime 24 ore"), "${s.countedLast24h}")
+                        LabeledRow(tr("Saltati"), "${s.skipped}")
                     }
                 }
             }
             item {
-                FormSection("Salute della libreria", "I suggerimenti collegano gli artisti grazie agli ID MusicBrainz nei tag dei brani. Gli album arrivati da Jade-Server li hanno già; per gli altri puoi usare MusicBrainz Picard. La libreria viene riletta ogni 6 ore.") {
+                FormSection(tr("Salute della libreria"), tr("I suggerimenti collegano gli artisti grazie agli ID MusicBrainz nei tag dei brani. Gli album arrivati da Jade-Server li hanno già; per gli altri puoi usare MusicBrainz Picard. La libreria viene riletta ogni 6 ore.")) {
                     val h = health
                     if (h == null) Loading() else {
-                        LabeledRow("Brani collegati a MusicBrainz", "${(h.linkedShare * 100).roundToInt()}%")
-                        LabeledRow("Brani nella libreria", "${h.tracks}")
-                        LabeledRow("Artisti conosciuti", "${h.artists.profiled} su ${h.artists.total}")
+                        LabeledRow(tr("Brani collegati a MusicBrainz"), "${(h.linkedShare * 100).roundToInt()}%")
+                        LabeledRow(tr("Brani nella libreria"), "${h.tracks}")
+                        LabeledRow(tr("Artisti conosciuti"), tr("%s su %s", h.artists.profiled, h.artists.total))
                         if (h.indexing || indexStarted) {
                             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Filled.Sync, null, tint = Secondary); Spacer(Modifier.width(10.dp)); Text("Sto rileggendo la libreria…", color = Secondary)
+                                Icon(Icons.Filled.Sync, null, tint = Secondary); Spacer(Modifier.width(10.dp)); Text(tr("Sto rileggendo la libreria…"), color = Secondary)
                             }
                         } else if (server.link?.user?.isAdmin == true) {
-                            FormButton("Rileggi la libreria adesso", Icons.Filled.Sync) {
+                            FormButton(tr("Rileggi la libreria adesso"), Icons.Filled.Sync) {
                                 scope.launch {
                                     try { server.indexLibrary(); indexStarted = true } catch (e: Exception) { error = e.jadeServerMessage }
                                 }
@@ -142,23 +144,23 @@ fun SuggestionSettingsScreen() {
             }
             val albums = health?.unlinkedAlbums.orEmpty()
             if (albums.isNotEmpty()) item {
-                FormSection("Album senza ID MusicBrainz") {
+                FormSection(tr("Album senza ID MusicBrainz")) {
                     albums.forEach { a ->
                         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
-                            Text(a.album.ifEmpty { "Senza album" })
-                            Text("${a.albumArtist} · ${a.tracks} brani", style = MaterialTheme.typography.bodySmall, color = Secondary)
+                            Text(a.album.ifEmpty { tr("Senza album") })
+                            Text(tr("%s · %s brani", a.albumArtist, a.tracks), style = MaterialTheme.typography.bodySmall, color = Secondary)
                         }
                     }
                 }
             }
             item {
-                FormSection("Non mi interessano", if (hidden.isNotEmpty()) "Scorri verso sinistra per farli tornare nei suggerimenti." else null) {
+                FormSection(tr("Non mi interessano"), if (hidden.isNotEmpty()) tr("Scorri verso sinistra per farli tornare nei suggerimenti.") else null) {
                     if (hidden.isEmpty()) {
-                        Text("Niente. Nei suggerimenti tieni premuto un brano e scegli \"Non mi interessa\".", color = Secondary, modifier = Modifier.padding(16.dp))
+                        Text(tr("Niente. Nei suggerimenti tieni premuto un brano e scegli \"Non mi interessa\"."), color = Secondary, modifier = Modifier.padding(16.dp))
                     }
                     hidden.forEach { item ->
                         androidx.compose.runtime.key(item.id) {
-                            SwipeToRemove("Mostra di nuovo", onRemove = {
+                            SwipeToRemove(tr("Mostra di nuovo"), onRemove = {
                                 scope.launch {
                                     try { server.unhide(item); hidden = hidden - item } catch (e: Exception) { error = e.jadeServerMessage }
                                 }
@@ -180,13 +182,13 @@ fun SuggestionSettingsScreen() {
             onDismissRequest = { error = null },
             title = { Text("Jade-Server") },
             text = { Text(it) },
-            confirmButton = { TextButton(onClick = { error = null }) { Text("Ok") } },
+            confirmButton = { TextButton(onClick = { error = null }) { Text(tr("Ok")) } },
         )
     }
 }
 
 private fun kindName(kind: String) = when (kind) {
-    "artist" -> "Artista"
-    "album" -> "Album"
-    else -> "Brano"
+    "artist" -> tr("Artista")
+    "album" -> trKey("one.album", "Album")
+    else -> tr("Brano")
 }

@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import me.paluello.jade.core.i18n.tr
 import me.paluello.jade.core.logic.Format
 import me.paluello.jade.core.server.AlbumRequest
 import me.paluello.jade.core.server.DuplicateAlbum
@@ -114,7 +115,7 @@ fun LibraryCheckupScreen() {
 
     LaunchedEffect(Unit) { load() }
 
-    Page("Controllo libreria") { padding ->
+    Page(tr("Controllo libreria")) { padding ->
         PullToRefreshBox(refreshing, onRefresh = { scope.launch { refreshing = true; load(); refreshing = false } }, Modifier.padding(padding).fillMaxSize()) {
             LazyColumn(Modifier.fillMaxSize()) {
                 val r = report
@@ -122,25 +123,25 @@ fun LibraryCheckupScreen() {
                     r != null -> {
                         item {
                             val footer = when {
-                                !r.pathsKnown -> "Il server non conosce ancora le cartelle degli album: rileggi la libreria e torna qui tra qualche minuto."
-                                date(r.indexedAt) != null -> "Libreria letta ${RequestText.relative(date(r.indexedAt))}. Viene riletta da sola ogni 6 ore."
+                                !r.pathsKnown -> tr("Il server non conosce ancora le cartelle degli album: rileggi la libreria e torna qui tra qualche minuto.")
+                                date(r.indexedAt) != null -> tr("Libreria letta %s. Viene riletta da sola ogni 6 ore.", RequestText.relative(date(r.indexedAt)))
                                 else -> null
                             }
                             FormSection(footer = footer) {
                                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     if (r.problemCount == 0) {
-                                        Icon(Icons.Filled.Verified, null, tint = Jade); Text("Nessun problema trovato", color = Jade)
+                                        Icon(Icons.Filled.Verified, null, tint = Jade); Text(tr("Nessun problema trovato"), color = Jade)
                                     } else {
                                         Icon(Icons.Filled.Error, null, tint = StatusOrange)
-                                        Text(if (r.problemCount == 1) "1 cosa da sistemare" else "${r.problemCount} cose da sistemare", color = StatusOrange)
+                                        Text(if (r.problemCount == 1) tr("1 cosa da sistemare") else tr("%s cose da sistemare", r.problemCount), color = StatusOrange)
                                     }
                                 }
                                 if (r.indexing || indexStarted) {
                                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        Icon(Icons.Filled.Sync, null, tint = Secondary); Text("Sto rileggendo la libreria…", color = Secondary)
+                                        Icon(Icons.Filled.Sync, null, tint = Secondary); Text(tr("Sto rileggendo la libreria…"), color = Secondary)
                                     }
                                 } else {
-                                    FormButton("Rileggi la libreria adesso", Icons.Filled.Sync) {
+                                    FormButton(tr("Rileggi la libreria adesso"), Icons.Filled.Sync) {
                                         scope.launch {
                                             try { server.indexLibrary(); indexStarted = true } catch (e: CancellationException) { throw e } catch (e: Exception) { error = e.jadeServerMessage }
                                         }
@@ -149,37 +150,37 @@ fun LibraryCheckupScreen() {
                             }
                         }
                         if (r.duplicates.isNotEmpty()) item {
-                            FormSection("Album doppi (${r.duplicates.size})", "Lo stesso album in più cartelle. Apri un album per scegliere quale copia tenere.") {
+                            FormSection(tr("Album doppi (%s)", r.duplicates.size), tr("Lo stesso album in più cartelle. Apri un album per scegliere quale copia tenere.")) {
                                 r.duplicates.forEach { group ->
-                                    LinkRow(group.title, "${group.artist} · ${group.copies.size} copie") { navigator.push(Route.DuplicatePage(group, r.trashDays)) }
+                                    LinkRow(group.title, tr("%s · %s copie", group.artist, group.copies.size)) { navigator.push(Route.DuplicatePage(group, r.trashDays)) }
                                 }
                             }
                         }
                         if (r.damaged.isNotEmpty()) item {
-                            FormSection("Album rovinati", "Album arrivati da Jade-Server a cui mancano brani, o spostati fuori dalla libreria.") {
+                            FormSection(tr("Album rovinati"), tr("Album arrivati da Jade-Server a cui mancano brani, o spostati fuori dalla libreria.")) {
                                 r.damaged.forEach { album ->
-                                    val detail = if (album.kind == "missing") "${album.artist} · la cartella non c'è più" else "${album.artist} · ${album.found} brani su ${album.expected}"
+                                    val detail = if (album.kind == "missing") tr("%s · la cartella non c'è più", album.artist) else tr("%s · %s brani su %s", album.artist, album.found, album.expected)
                                     LinkRow(album.title, detail) { navigator.push(Route.RequestPage(album.requestId)) }
                                 }
                             }
                         }
                         if (r.stuck.isNotEmpty()) item {
-                            FormSection("Richieste ferme", "Non vanno avanti da più di un giorno. Puoi annullarle o riprovare.") {
+                            FormSection(tr("Richieste ferme"), tr("Non vanno avanti da più di un giorno. Puoi annullarle o riprovare.")) {
                                 r.stuck.forEach { request ->
-                                    LinkRow(request.title, "${request.artist} · ferma ${RequestText.relative(date(request.since))}") { navigator.push(Route.RequestPage(request.requestId)) }
+                                    LinkRow(request.title, tr("%s · ferma %s", request.artist, RequestText.relative(date(request.since)))) { navigator.push(Route.RequestPage(request.requestId)) }
                                 }
                             }
                         }
                         item {
-                            FormSection(footer = "Le copie tolte restano qui ${r.trashDays} giorni e si possono rimettere a posto.") {
-                                FormButton("Cestino di Jade-Server", Icons.Filled.Delete, trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Secondary) }) {
+                            FormSection(footer = tr("Le copie tolte restano qui %s giorni e si possono rimettere a posto.", r.trashDays)) {
+                                FormButton(tr("Cestino di Jade-Server"), Icons.Filled.Delete, trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Secondary) }) {
                                     navigator.push(Route.Trash)
                                 }
                             }
                         }
                         error?.let { item { Text(it, color = Danger, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 32.dp, vertical = 8.dp)) } }
                     }
-                    error != null -> item { EmptyState("Controllo non disponibile", Icons.Filled.Error, error) }
+                    error != null -> item { EmptyState(tr("Controllo non disponibile"), Icons.Filled.Error, error) }
                     else -> item { Loading() }
                 }
             }
@@ -200,13 +201,13 @@ fun DuplicateAlbumScreen(group: DuplicateAlbum, trashDays: Int) {
     var error by remember { mutableStateOf<String?>(null) }
     val keptCount = group.copies.count { copy -> copy.id?.let { it !in chosen } ?: true }
 
-    Page("Album doppio") { padding ->
+    Page(tr("Album doppio")) { padding ->
         LazyColumn(Modifier.padding(padding).fillMaxSize()) {
             item {
                 FormSection(
                     "${group.artist} · ${group.title}",
-                    if (group.reason == "musicbrainz") "Hanno lo stesso ID MusicBrainz: sono di sicuro lo stesso album."
-                    else "Hanno lo stesso nome. Controlla che non siano due album diversi con lo stesso titolo.",
+                    if (group.reason == "musicbrainz") tr("Hanno lo stesso ID MusicBrainz: sono di sicuro lo stesso album.")
+                    else tr("Hanno lo stesso nome. Controlla che non siano due album diversi con lo stesso titolo."),
                 ) {
                     group.copies.forEach { copy ->
                         CopyRow(copy, removing = copy.id?.let { it in chosen } ?: false) { folder, remove ->
@@ -219,14 +220,14 @@ fun DuplicateAlbumScreen(group: DuplicateAlbum, trashDays: Int) {
                 if (group.copies.none { it.canMove }) {
                     FormSection {
                         Text(
-                            "Nessuna di queste copie è nella cartella della musica che Jade-Server vede, quindi da qui non si può spostare niente. Rileggi la libreria e riprova; se resta così, sistemala a mano sul server.",
+                            tr("Nessuna di queste copie è nella cartella della musica che Jade-Server vede, quindi da qui non si può spostare niente. Rileggi la libreria e riprova; se resta così, sistemala a mano sul server."),
                             color = Secondary, modifier = Modifier.padding(16.dp),
                         )
                     }
                 } else {
-                    FormSection(footer = "Le copie tolte vanno nel cestino di Jade-Server per $trashDays giorni: non viene cancellato niente, e puoi rimetterle a posto dal cestino. Una copia resta sempre.") {
+                    FormSection(footer = tr("Le copie tolte vanno nel cestino di Jade-Server per %s giorni: non viene cancellato niente, e puoi rimetterle a posto dal cestino. Una copia resta sempre.", trashDays)) {
                         FormButton(
-                            if (chosen.size == 1) "Togli 1 copia" else "Togli ${chosen.size} copie", Icons.Filled.Delete, destructive = true,
+                            if (chosen.size == 1) tr("Togli 1 copia") else tr("Togli %s copie", chosen.size), Icons.Filled.Delete, destructive = true,
                             enabled = chosen.isNotEmpty() && keptCount > 0 && !isMoving,
                             trailing = { if (isMoving) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) },
                         ) { confirms = true }
@@ -240,7 +241,7 @@ fun DuplicateAlbumScreen(group: DuplicateAlbum, trashDays: Int) {
     if (confirms) {
         AlertDialog(
             onDismissRequest = { confirms = false },
-            title = { Text(if (chosen.size == 1) "Spostare 1 copia nel cestino?" else "Spostare ${chosen.size} copie nel cestino?") },
+            title = { Text(if (chosen.size == 1) tr("Spostare 1 copia nel cestino?") else tr("Spostare %s copie nel cestino?", chosen.size)) },
             text = { Text(chosen.sorted().joinToString("\n")) },
             confirmButton = {
                 TextButton(onClick = {
@@ -258,9 +259,9 @@ fun DuplicateAlbumScreen(group: DuplicateAlbum, trashDays: Int) {
                         }
                         isMoving = false
                     }
-                }) { Text("Sposta nel cestino", color = Danger) }
+                }) { Text(tr("Sposta nel cestino"), color = Danger) }
             },
-            dismissButton = { TextButton(onClick = { confirms = false }) { Text("Annulla") } },
+            dismissButton = { TextButton(onClick = { confirms = false }) { Text(tr("Annulla")) } },
         )
     }
 }
@@ -274,20 +275,20 @@ private fun CopyRow(copy: DuplicateCopy, removing: Boolean, onChoose: (String, B
     ) {
         Row(verticalAlignment = Alignment.Top) {
             Text(copy.name, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            if (copy.recommended) Text("Consigliata", color = Jade, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
+            if (copy.recommended) Text(tr("Consigliata"), color = Jade, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
         }
         val parts = buildList {
-            add("${copy.tracks} brani")
+            add(tr("%s brani", copy.tracks))
             if (copy.formats.isNotEmpty()) add(copy.formats.joinToString(", ") { it.uppercase() })
             if (copy.sizeBytes > 0) add(Format.bytes(copy.sizeBytes))
         }
         Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = Secondary)
         copy.id?.let { Text(it, fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = Secondary, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-        copy.addedByJade?.let { Text("Arrivata da Jade-Server ${RequestText.relative(date(it.at))}", fontSize = 12.sp, color = Secondary) }
+        copy.addedByJade?.let { Text(tr("Arrivata da Jade-Server %s", RequestText.relative(date(it.at))), fontSize = 12.sp, color = Secondary) }
         val folder = copy.id
         if (folder != null && copy.canMove) {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                listOf(false to "Tieni", true to "Togli").forEachIndexed { index, (remove, label) ->
+                listOf(false to tr("Tieni"), true to tr("Togli")).forEachIndexed { index, (remove, label) ->
                     SegmentedButton(
                         selected = removing == remove,
                         onClick = { onChoose(folder, remove) },
@@ -297,7 +298,7 @@ private fun CopyRow(copy: DuplicateCopy, removing: Boolean, onChoose: (String, B
                 }
             }
         } else {
-            Text("Non la trovo sul disco del server: non si può spostare da qui.", fontSize = 12.sp, color = Secondary)
+            Text(tr("Non la trovo sul disco del server: non si può spostare da qui."), fontSize = 12.sp, color = Secondary)
         }
     }
 }
@@ -325,19 +326,19 @@ fun TrashScreen() {
 
     LaunchedEffect(Unit) { load() }
 
-    Page("Cestino") { padding ->
+    Page(tr("Cestino")) { padding ->
         PullToRefreshBox(refreshing, onRefresh = { scope.launch { refreshing = true; load(); refreshing = false } }, Modifier.padding(padding).fillMaxSize()) {
             LazyColumn(Modifier.fillMaxSize()) {
                 val list = items
                 if (list == null) {
                     if (error == null) item { Loading() }
                 } else {
-                    if (list.isEmpty()) item { EmptyState("Il cestino è vuoto.", Icons.Filled.CheckCircle) }
+                    if (list.isEmpty()) item { EmptyState(tr("Il cestino è vuoto."), Icons.Filled.CheckCircle) }
                     items(list, key = { it.id }) { item ->
                         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(item.folder, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                Text(if (item.daysLeft == 1) "Cancellata tra 1 giorno" else "Cancellata tra ${item.daysLeft} giorni", style = MaterialTheme.typography.bodySmall, color = Secondary)
+                                Text(if (item.daysLeft == 1) tr("Cancellata tra 1 giorno") else tr("Cancellata tra %s giorni", item.daysLeft), style = MaterialTheme.typography.bodySmall, color = Secondary)
                             }
                             if (restoring == item.id) {
                                 CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
@@ -356,7 +357,7 @@ fun TrashScreen() {
                                         }
                                         restoring = null
                                     }
-                                }) { Text("Rimetti", color = Jade) }
+                                }) { Text(tr("Rimetti"), color = Jade) }
                             }
                         }
                     }

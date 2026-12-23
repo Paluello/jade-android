@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
 import me.paluello.jade.JadeApp
 import me.paluello.jade.MainActivity
 import me.paluello.jade.R
+import me.paluello.jade.core.i18n.tr
 
 /**
  * Keeps music going with the app in the background, and gives the notification, lock screen and headset their
@@ -33,7 +34,7 @@ class PlaybackService : MediaSessionService() {
     private val likeCommand = SessionCommand(ACTION_LIKE, Bundle.EMPTY)
 
     private fun heart(liked: Boolean) = CommandButton.Builder()
-        .setDisplayName(if (liked) "Non mi piace più" else "Mi piace")
+        .setDisplayName(if (liked) tr("Non mi piace più") else tr("Mi piace"))
         .setIconResId(if (liked) R.drawable.ic_heart else R.drawable.ic_heart_outline)
         .setSessionCommand(likeCommand)
         .build()

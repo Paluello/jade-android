@@ -16,6 +16,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import me.paluello.jade.core.http.OkHttpTransport
+import me.paluello.jade.core.i18n.AppLanguage
+import me.paluello.jade.core.i18n.tr
 import me.paluello.jade.core.jellyfin.ClientIdentity
 import me.paluello.jade.core.jellyfin.DiscoveredServer
 import me.paluello.jade.core.jellyfin.JellyfinClient
@@ -208,7 +210,7 @@ class AppModel(private val context: Context) {
                     jadeServer.refreshHealth()
                     jadeServer.refreshSummary()
                 } catch (e: Exception) {
-                    phase = Phase.Failed(e.message ?: "Errore")
+                    phase = Phase.Failed(e.message ?: tr("Errore"))
                 }
                 return@launch
             }
@@ -233,7 +235,7 @@ class AppModel(private val context: Context) {
                     phase = Phase.SignedOut
                 }
             } catch (e: Exception) {
-                phase = Phase.Failed(e.message ?: "Errore")
+                phase = Phase.Failed(e.message ?: tr("Errore"))
             }
         }
     }
@@ -644,30 +646,30 @@ class AppModel(private val context: Context) {
     /** What the sync is doing, in words: shown in Impostazioni › Libreria. */
     val syncHeadline: String
         get() = when (syncKind) {
-            SyncKind.FULL -> "Rileggo tutta la libreria"
-            SyncKind.DELTA -> "Cerco le novità su Jellyfin"
-            null -> "Mi collego a Jellyfin"
+            SyncKind.FULL -> tr("Rileggo tutta la libreria")
+            SyncKind.DELTA -> tr("Cerco le novità su Jellyfin")
+            null -> tr("Mi collego a Jellyfin")
         }
 
     private fun stepName(kind: me.paluello.jade.core.jellyfin.ItemKind) = when (kind) {
-        me.paluello.jade.core.jellyfin.ItemKind.ARTIST -> "Artisti"
-        me.paluello.jade.core.jellyfin.ItemKind.ALBUM -> "Album"
-        me.paluello.jade.core.jellyfin.ItemKind.TRACK -> "Brani"
+        me.paluello.jade.core.jellyfin.ItemKind.ARTIST -> tr("Artisti")
+        me.paluello.jade.core.jellyfin.ItemKind.ALBUM -> tr("Album")
+        me.paluello.jade.core.jellyfin.ItemKind.TRACK -> tr("Brani")
     }
 
     val syncDetail: String
         get() {
-            val progress = syncProgress ?: return if (syncKind == null) "Controllo cosa è cambiato" else "Inizio dagli artisti"
+            val progress = syncProgress ?: return if (syncKind == null) tr("Controllo cosa è cambiato") else tr("Inizio dagli artisti")
             val what = stepName(progress.kind)
-            if (progress.total <= 0) return "$what: niente di nuovo"
-            val f = java.text.NumberFormat.getIntegerInstance(java.util.Locale.ITALY)
-            return "$what: ${f.format(progress.done)} di ${f.format(progress.total)}"
+            if (progress.total <= 0) return tr("%s: niente di nuovo", what)
+            val f = java.text.NumberFormat.getIntegerInstance(AppLanguage.locale)
+            return tr("%s: %s di %s", what, f.format(progress.done), f.format(progress.total))
         }
 
     /** Fits the title bar of Home and Library: the step and how far the whole sync is. */
     val syncShortLabel: String
         get() {
-            val progress = syncProgress ?: return if (syncKind == SyncKind.FULL) "Libreria" else "Novità"
+            val progress = syncProgress ?: return if (syncKind == SyncKind.FULL) tr("Libreria") else tr("Novità")
             return "${stepName(progress.kind)} ${Math.round((syncFraction ?: 0.0) * 100)}%"
         }
 

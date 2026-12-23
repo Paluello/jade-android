@@ -19,3 +19,11 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
 }
+
+tasks.test {
+    // The tests expect the Italian texts, whatever the language of the computer.
+    systemProperty("user.language", "it")
+    systemProperty("user.country", "IT")
+    // TranslationTests reads the app's source files.
+    inputs.dir(rootProject.file("app/src/main/java"))
+}

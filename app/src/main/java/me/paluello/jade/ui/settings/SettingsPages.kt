@@ -56,6 +56,8 @@ import kotlinx.coroutines.launch
 import me.paluello.jade.AppModel.JellyfinRoute
 import me.paluello.jade.BuildConfig
 import me.paluello.jade.bridge.BridgeModel
+import me.paluello.jade.core.i18n.AppLanguage
+import me.paluello.jade.core.i18n.tr
 import me.paluello.jade.core.logic.Format
 import me.paluello.jade.ui.AppIconSection
 import me.paluello.jade.ui.Danger
@@ -71,7 +73,7 @@ import me.paluello.jade.ui.StatusGreen
 import me.paluello.jade.ui.StatusOrange
 import me.paluello.jade.ui.model
 import me.paluello.jade.ui.screens.SyncProgressRow
-import me.paluello.jade.ui.server.RESPONSIBLE_USE
+import me.paluello.jade.ui.server.responsibleUse
 
 @Composable
 private fun SettingsPage(title: String, content: @Composable () -> Unit) {
@@ -87,34 +89,34 @@ private fun SettingsPage(title: String, content: @Composable () -> Unit) {
 fun AccountPage() {
     val downloads = model.downloads
     var confirmsSignOut by remember { mutableStateOf(false) }
-    SettingsPage("Account") {
+    SettingsPage(tr("Account")) {
         model.session?.let { session ->
             Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 UserAvatar(session.userName, 84.dp)
                 Text(session.userName, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             }
-            SettingsGroup("Jellyfin", "La foto e il nome si cambiano da Jellyfin.") {
-                LabeledRow("Utente", session.userName)
-                model.homeServerAddress?.let { LabeledRow("Indirizzo", it) }
+            SettingsGroup("Jellyfin", tr("La foto e il nome si cambiano da Jellyfin.")) {
+                LabeledRow(tr("Utente"), session.userName)
+                model.homeServerAddress?.let { LabeledRow(tr("Indirizzo"), it) }
             }
         }
-        SettingsGroup(footer = if (downloads.doneCount > 0) "Uscendo, i brani scaricati vengono tolti da questo telefono." else "Uscendo, la libreria locale viene cancellata; torna al prossimo accesso.") {
-            FormButton("Esci", destructive = true) { confirmsSignOut = true }
+        SettingsGroup(footer = if (downloads.doneCount > 0) tr("Uscendo, i brani scaricati vengono tolti da questo telefono.") else tr("Uscendo, la libreria locale viene cancellata; torna al prossimo accesso.")) {
+            FormButton(tr("Esci"), destructive = true) { confirmsSignOut = true }
         }
     }
     if (confirmsSignOut) {
         val done = downloads.doneCount
         AlertDialog(
             onDismissRequest = { confirmsSignOut = false },
-            title = { Text("Uscire da Jade?") },
+            title = { Text(tr("Uscire da Jade?")) },
             text = {
                 Text(
-                    if (done > 0) "I $done brani scaricati (${Format.bytes(downloads.downloadedBytes)}) verranno eliminati da questo telefono. Potrai riscaricarli dopo aver fatto di nuovo l'accesso."
-                    else "La libreria locale viene cancellata; torna al prossimo accesso.",
+                    if (done > 0) tr("I %s brani scaricati (%s) verranno eliminati da questo telefono. Potrai riscaricarli dopo aver fatto di nuovo l'accesso.", done, Format.bytes(downloads.downloadedBytes))
+                    else tr("La libreria locale viene cancellata; torna al prossimo accesso."),
                 )
             },
-            confirmButton = { TextButton(onClick = { confirmsSignOut = false; model.signOut() }) { Text(if (done > 0) "Esci ed elimina i download" else "Esci", color = Danger) } },
-            dismissButton = { TextButton(onClick = { confirmsSignOut = false }) { Text("Annulla") } },
+            confirmButton = { TextButton(onClick = { confirmsSignOut = false; model.signOut() }) { Text(if (done > 0) tr("Esci ed elimina i download") else tr("Esci"), color = Danger) } },
+            dismissButton = { TextButton(onClick = { confirmsSignOut = false }) { Text(tr("Annulla")) } },
         )
     }
 }
@@ -128,25 +130,25 @@ fun AccountPage() {
 fun ConnectionPage() {
     var relay by remember { mutableStateOf(model.customRelay ?: "") }
     val server = model.jadeServer
-    SettingsPage("Connessione") {
+    SettingsPage(tr("Connessione")) {
         SettingsGroup { Box(Modifier.padding(14.dp)) { ConnectionStatusRow(large = true) } }
-        SettingsGroup("Come arriva la musica") {
-            SettingsRow("Jellyfin", Icons.Filled.MusicNote, Blue, subtitle = if (model.homeIsUnknown) "Indirizzo di casa non ancora trovato" else model.homeServerAddress,
-                value = if (model.jellyfinViaBridge) "Tramite Jade-Server" else if (model.isOffline) "Non raggiungibile" else "Diretto")
+        SettingsGroup(tr("Come arriva la musica")) {
+            SettingsRow("Jellyfin", Icons.Filled.MusicNote, Blue, subtitle = if (model.homeIsUnknown) tr("Indirizzo di casa non ancora trovato") else model.homeServerAddress,
+                value = if (model.jellyfinViaBridge) tr("Tramite Jade-Server") else if (model.isOffline) tr("Non raggiungibile") else tr("Diretto"))
             SettingsRow("Jade-Server", Icons.Filled.Storage, Jade, iconColor = Color.Black,
-                subtitle = if (server.isConnected) "Abbinato, tramite iroh" else "Non abbinato", value = serverRoute())
+                subtitle = if (server.isConnected) tr("Abbinato, tramite iroh") else tr("Non abbinato"), value = serverRoute())
         }
         if (model.homeIsUnknown) HomeAddressGroup()
         if (server.bridgeInfo != null) {
-            SettingsGroup("Strada per Jellyfin") {
-                RouteChoice(JellyfinRoute.AUTOMATIC, "Automatica", "Diretto a casa, tramite Jade-Server fuori")
-                RouteChoice(JellyfinRoute.BRIDGE, "Sempre tramite Jade-Server", "Anche a casa, se il Wi-Fi tiene separati i dispositivi")
+            SettingsGroup(tr("Strada per Jellyfin")) {
+                RouteChoice(JellyfinRoute.AUTOMATIC, tr("Automatica"), tr("Diretto a casa, tramite Jade-Server fuori"))
+                RouteChoice(JellyfinRoute.BRIDGE, tr("Sempre tramite Jade-Server"), tr("Anche a casa, se il Wi-Fi tiene separati i dispositivi"))
             }
         }
-        SettingsGroup("Relay", "I relay servono solo quando due dispositivi non riescono a vedersi direttamente: di base Jade usa quelli gratuiti di iroh, che vedono dati cifrati, mai la musica. Scrivi qui l'indirizzo solo se hai un relay tuo. Vale anche per Ascolta insieme.") {
+        SettingsGroup(tr("Relay"), tr("I relay servono solo quando due dispositivi non riescono a vedersi direttamente: di base Jade usa quelli gratuiti di iroh, che vedono dati cifrati, mai la musica. Scrivi qui l'indirizzo solo se hai un relay tuo. Vale anche per Ascolta insieme.")) {
             OutlinedTextField(
                 value = relay, onValueChange = { relay = it; model.setRelay(it) },
-                placeholder = { Text("Relay personale (facoltativo)") }, singleLine = true,
+                placeholder = { Text(tr("Relay personale (facoltativo)")) }, singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
             )
@@ -160,7 +162,7 @@ fun ConnectionPage() {
             }
         }
         SettingsGroup {
-            FormButton("Controlla di nuovo", enabled = !model.isCheckingRoute, trailing = {
+            FormButton(tr("Controlla di nuovo"), enabled = !model.isCheckingRoute, trailing = {
                 if (model.isCheckingRoute) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
             }) { model.checkRoute() }
         }
@@ -177,15 +179,15 @@ private fun HomeAddressGroup() {
     var address by remember { mutableStateOf("") }
     var working by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    SettingsGroup("Jellyfin a casa", "Hai configurato Jade da fuori casa, tramite Jade-Server. Quando sei sul Wi-Fi di casa Jade cerca Jellyfin da sola; se non lo trova scrivi qui l'indirizzo che usi nel browser. Non è obbligatorio: tutto funziona già tramite Jade-Server, download compresi, ma a casa la strada diretta è più veloce.") {
+    SettingsGroup(tr("Jellyfin a casa"), tr("Hai configurato Jade da fuori casa, tramite Jade-Server. Quando sei sul Wi-Fi di casa Jade cerca Jellyfin da sola; se non lo trova scrivi qui l'indirizzo che usi nel browser. Non è obbligatorio: tutto funziona già tramite Jade-Server, download compresi, ma a casa la strada diretta è più veloce.")) {
         OutlinedTextField(
             value = address, onValueChange = { address = it },
-            placeholder = { Text("es. 192.168.1.5:8096") }, singleLine = true,
+            placeholder = { Text(tr("es. 192.168.1.5:8096")) }, singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         )
         error?.let { Text(it, color = StatusOrange, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
-        FormButton("Usa questo indirizzo", enabled = address.isNotBlank() && !working, trailing = {
+        FormButton(tr("Usa questo indirizzo"), enabled = address.isNotBlank() && !working, trailing = {
             if (working) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
         }) {
             scope.launch {
@@ -196,7 +198,7 @@ private fun HomeAddressGroup() {
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    error = (e as? me.paluello.jade.core.jellyfin.JellyfinError)?.italian ?: e.message
+                    error = (e as? me.paluello.jade.core.jellyfin.JellyfinError)?.localized ?: e.message
                 } finally {
                     working = false
                 }
@@ -209,9 +211,9 @@ private fun serverRoute(): String {
     if (!model.jadeServer.isConnected) return "—"
     model.bridge.path?.let { return "iroh · ${it.text}" }
     return when (model.bridge.state) {
-        BridgeModel.State.Connecting -> "Mi collego…"
-        is BridgeModel.State.Failed -> "Non risponde"
-        BridgeModel.State.Closed -> if (model.jadeServer.bridgeInfo == null) "Indirizzo di casa" else "Chiuso"
+        BridgeModel.State.Connecting -> tr("Mi collego…")
+        is BridgeModel.State.Failed -> tr("Non risponde")
+        BridgeModel.State.Closed -> if (model.jadeServer.bridgeInfo == null) tr("Indirizzo di casa") else tr("Chiuso")
         is BridgeModel.State.Open -> "iroh"
     }
 }
@@ -223,7 +225,7 @@ private fun RouteChoice(route: JellyfinRoute, title: String, detail: String) {
             Text(title)
             Text(detail, fontSize = 13.sp, color = Secondary)
         }
-        if (model.jellyfinRoute == route) Icon(Icons.Filled.Check, "Scelta", tint = Jade)
+        if (model.jellyfinRoute == route) Icon(Icons.Filled.Check, tr("Scelta"), tint = Jade)
     }
 }
 
@@ -238,16 +240,16 @@ fun LibraryPage() {
         val dao = model.library?.dao ?: return@LaunchedEffect
         counts = runCatching { listOf(dao.artistCount(), dao.albumCount(), dao.trackCount()) }.getOrNull()
     }
-    fun show(i: Int) = counts?.getOrNull(i)?.let { java.text.NumberFormat.getIntegerInstance(java.util.Locale.ITALY).format(it) } ?: "—"
-    SettingsPage("Libreria") {
+    fun show(i: Int) = counts?.getOrNull(i)?.let { java.text.NumberFormat.getIntegerInstance(AppLanguage.locale).format(it) } ?: "—"
+    SettingsPage(tr("Libreria")) {
         SettingsGroup {
-            LabeledRow("Artisti", show(0))
-            LabeledRow("Album", show(1))
-            LabeledRow("Brani", show(2))
-            LabeledRow("Testi sul telefono", "${model.lyricsCount}")
+            LabeledRow(tr("Artisti"), show(0))
+            LabeledRow(tr("Album"), show(1))
+            LabeledRow(tr("Brani"), show(2))
+            LabeledRow(tr("Testi sul telefono"), "${model.lyricsCount}")
         }
-        SettingsGroup(footer = "Jade si aggiorna da sola quando la apri. Questo rilegge tutto da capo. La ricerca guarda anche dentro i testi delle canzoni, anche senza connessione.") {
-            SettingsRow("Aggiorna libreria", Icons.Filled.Refresh, Blue, titleColor = if (model.isSyncing || model.isOffline) Secondary else Jade, chevron = false,
+        SettingsGroup(footer = tr("Jade si aggiorna da sola quando la apri. Questo rilegge tutto da capo. La ricerca guarda anche dentro i testi delle canzoni, anche senza connessione.")) {
+            SettingsRow(tr("Aggiorna libreria"), Icons.Filled.Refresh, Blue, titleColor = if (model.isSyncing || model.isOffline) Secondary else Jade, chevron = false,
                 onClick = { if (!model.isSyncing && !model.isOffline) model.syncInBackground(full = true) })
             if (model.isSyncing) SyncProgressRow()
         }
@@ -264,33 +266,33 @@ fun DownloadsPage() {
     val downloads = model.downloads
     var wifiOnly by remember { mutableStateOf(downloads.wifiOnly) }
     var confirmsDelete by remember { mutableStateOf(false) }
-    SettingsPage("Download") {
+    SettingsPage(tr("Download")) {
         SettingsGroup {
-            LabeledRow("Spazio usato", Format.bytes(downloads.downloadedBytes))
-            LabeledRow("Brani scaricati", "${downloads.doneCount}")
+            LabeledRow(tr("Spazio usato"), Format.bytes(downloads.downloadedBytes))
+            LabeledRow(tr("Brani scaricati"), "${downloads.doneCount}")
         }
         if (downloads.activeCount > 0 || downloads.failedCount > 0) {
-            SettingsGroup("Adesso") {
-                if (downloads.activeCount > 0) LabeledRow("In download", "${downloads.activeCount}")
-                if (downloads.failedCount > 0) FormButton("Riprova i ${downloads.failedCount} non riusciti", Icons.Filled.Refresh) { downloads.retryFailed() }
+            SettingsGroup(tr("Adesso")) {
+                if (downloads.activeCount > 0) LabeledRow(tr("In download"), "${downloads.activeCount}")
+                if (downloads.failedCount > 0) FormButton(tr("Riprova i %s non riusciti", downloads.failedCount), Icons.Filled.Refresh) { downloads.retryFailed() }
             }
         }
-        SettingsGroup(footer = "A casa i download arrivano direttamente da Jellyfin, fuori casa passano da Jade-Server. Vanno avanti anche con lo schermo spento.") {
-            LabeledRow("Scarica solo con Wi-Fi") {
+        SettingsGroup(footer = tr("A casa i download arrivano direttamente da Jellyfin, fuori casa passano da Jade-Server. Vanno avanti anche con lo schermo spento.")) {
+            LabeledRow(tr("Scarica solo con Wi-Fi")) {
                 Switch(wifiOnly, onCheckedChange = { wifiOnly = it; downloads.wifiOnly = it },
                     colors = SwitchDefaults.colors(checkedTrackColor = Jade, checkedThumbColor = Color.Black))
             }
         }
-        SettingsGroup(footer = "I brani scaricati si ascoltano anche senza connessione. Si scarica il file originale, nella qualità del server.") {
-            FormButton("Elimina tutti i download", destructive = true, enabled = downloads.states.isNotEmpty()) { confirmsDelete = true }
+        SettingsGroup(footer = tr("I brani scaricati si ascoltano anche senza connessione. Si scarica il file originale, nella qualità del server.")) {
+            FormButton(tr("Elimina tutti i download"), destructive = true, enabled = downloads.states.isNotEmpty()) { confirmsDelete = true }
         }
     }
     if (confirmsDelete) {
         AlertDialog(
             onDismissRequest = { confirmsDelete = false },
-            title = { Text("Eliminare tutti i brani scaricati?") },
-            confirmButton = { TextButton(onClick = { confirmsDelete = false; scope.launch { downloads.removeAll() } }) { Text("Elimina", color = Danger) } },
-            dismissButton = { TextButton(onClick = { confirmsDelete = false }) { Text("Annulla") } },
+            title = { Text(tr("Eliminare tutti i brani scaricati?")) },
+            confirmButton = { TextButton(onClick = { confirmsDelete = false; scope.launch { downloads.removeAll() } }) { Text(tr("Elimina"), color = Danger) } },
+            dismissButton = { TextButton(onClick = { confirmsDelete = false }) { Text(tr("Annulla")) } },
         )
     }
 }
@@ -309,20 +311,20 @@ fun JadeServerPage() {
     LaunchedEffect(Unit) { server.refreshHealth() }
     val state = model.bridge.state
     val title = when (state) {
-        is BridgeModel.State.Open -> "Abbinato"
-        BridgeModel.State.Connecting -> "Mi collego…"
-        is BridgeModel.State.Failed -> "Non risponde"
-        BridgeModel.State.Closed -> if (server.bridgeInfo == null) "Collegato" else "Abbinato"
+        is BridgeModel.State.Open -> tr("Abbinato")
+        BridgeModel.State.Connecting -> tr("Mi collego…")
+        is BridgeModel.State.Failed -> tr("Non risponde")
+        BridgeModel.State.Closed -> if (server.bridgeInfo == null) tr("Collegato") else tr("Abbinato")
     }
     val color = when (state) {
         is BridgeModel.State.Open, BridgeModel.State.Closed -> if (server.health == null) StatusOrange else StatusGreen
         BridgeModel.State.Connecting -> Color.Gray
         is BridgeModel.State.Failed -> StatusOrange
     }
-    val version = server.health?.let { " · versione ${it.version}" } ?: ""
+    val version = server.health?.let { tr(" · versione %s", it.version) } ?: ""
     val detail = model.bridge.path?.let { "iroh · ${it.text}$version" }
         ?: (state as? BridgeModel.State.Failed)?.message
-        ?: if (server.bridgeInfo == null) "Con l'indirizzo di casa$version" else "iroh$version"
+        ?: if (server.bridgeInfo == null) tr("Con l'indirizzo di casa%s", version) else "iroh$version"
 
     SettingsPage("Jade-Server") {
         SettingsGroup {
@@ -339,39 +341,39 @@ fun JadeServerPage() {
             }
         }
         server.health?.let { health ->
-            SettingsGroup("Stato") {
-                LabeledRow("Versione", health.version)
+            SettingsGroup(tr("Stato")) {
+                LabeledRow(tr("Versione"), health.version)
                 LabeledRow("Jellyfin") { StatusDot(health.jellyfinOk) }
                 val sources = health.sources
                 if (sources != null) {
-                    if (sources.isEmpty()) LabeledRow("Sorgenti") { StatusDot(false) }
+                    if (sources.isEmpty()) LabeledRow(tr("Sorgenti")) { StatusDot(false) }
                     sources.forEach { s -> LabeledRow(s.name) { StatusDot(s.ok) } }
                 } else {
-                    LabeledRow("Sorgente") { StatusDot(health.slskdOk) }
+                    LabeledRow(tr("Sorgente")) { StatusDot(health.slskdOk) }
                 }
-                if (server.bridgeInfo != null) LabeledRow("Fuori casa") { StatusDot(true, "Pronto") }
-                else LabeledRow("Fuori casa", "Serve Jade-Server 1.5")
+                if (server.bridgeInfo != null) LabeledRow(tr("Fuori casa")) { StatusDot(true, tr("Pronto")) }
+                else LabeledRow(tr("Fuori casa"), tr("Serve Jade-Server 1.5"))
             }
         }
         SettingsGroup {
-            SettingsRow("Suggerimenti", Icons.Filled.AutoAwesome, Purple, subtitle = "Ascolti, salute della libreria, nascosti") { navigator.push(Route.Suggestions) }
+            SettingsRow(tr("Suggerimenti"), Icons.Filled.AutoAwesome, Purple, subtitle = tr("Ascolti, salute della libreria, nascosti")) { navigator.push(Route.Suggestions) }
             if (server.link?.user?.isAdmin == true) {
-                SettingsRow("Controllo libreria", Icons.Filled.Verified, Orange, subtitle = "Album doppi e cestino") { navigator.push(Route.Checkup) }
+                SettingsRow(tr("Controllo libreria"), Icons.Filled.Verified, Orange, subtitle = tr("Album doppi e cestino")) { navigator.push(Route.Checkup) }
             }
-            SettingsRow("Richieste", Icons.Filled.Inbox, Color.Gray,
-                value = server.summary.needsYou.takeIf { it > 0 }?.let { "$it da vedere" }) { navigator.push(Route.Requests) }
+            SettingsRow(tr("Richieste"), Icons.Filled.Inbox, Color.Gray,
+                value = server.summary.needsYou.takeIf { it > 0 }?.let { tr("%s da vedere", it) }) { navigator.push(Route.Requests) }
         }
-        SettingsGroup(footer = RESPONSIBLE_USE) {
-            FormButton("Scollega Jade-Server", destructive = true) { confirmsDisconnect = true }
+        SettingsGroup(footer = responsibleUse) {
+            FormButton(tr("Scollega Jade-Server"), destructive = true) { confirmsDisconnect = true }
         }
     }
     if (confirmsDisconnect) {
         AlertDialog(
             onDismissRequest = { confirmsDisconnect = false },
-            title = { Text("Scollegare Jade-Server?") },
-            text = { Text("Le richieste restano sul server. Fuori casa Jade non lo raggiungerà più finché non lo abbini di nuovo.") },
-            confirmButton = { TextButton(onClick = { confirmsDisconnect = false; scope.launch { model.unpairJadeServer(); navigator.pop() } }) { Text("Scollega", color = Danger) } },
-            dismissButton = { TextButton(onClick = { confirmsDisconnect = false }) { Text("Annulla") } },
+            title = { Text(tr("Scollegare Jade-Server?")) },
+            text = { Text(tr("Le richieste restano sul server. Fuori casa Jade non lo raggiungerà più finché non lo abbini di nuovo.")) },
+            confirmButton = { TextButton(onClick = { confirmsDisconnect = false; scope.launch { model.unpairJadeServer(); navigator.pop() } }) { Text(tr("Scollega"), color = Danger) } },
+            dismissButton = { TextButton(onClick = { confirmsDisconnect = false }) { Text(tr("Annulla")) } },
         )
     }
 }
@@ -384,13 +386,13 @@ fun JadeServerPage() {
 fun AppearancePage() {
     val context = LocalContext.current
     fun open(url: String) = context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-    SettingsPage("Aspetto e informazioni") {
+    SettingsPage(tr("Aspetto e informazioni")) {
         AppIconSection()
-        SettingsGroup("Informazioni") {
-            LabeledRow("Versione", "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
-            LabeledRow("Codice sorgente", "GitHub", Modifier.clickable { open("https://github.com/Paluello/jade-android") })
-            FormButton("Segnala un problema") { open("https://github.com/Paluello/jade-android/issues") }
-            FormButton("Licenza") { open("https://github.com/Paluello/jade-android/blob/main/LICENSE") }
+        SettingsGroup(tr("Informazioni")) {
+            LabeledRow(tr("Versione"), "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+            LabeledRow(tr("Codice sorgente"), "GitHub", Modifier.clickable { open("https://github.com/Paluello/jade-android") })
+            FormButton(tr("Segnala un problema")) { open("https://github.com/Paluello/jade-android/issues") }
+            FormButton(tr("Licenza")) { open("https://github.com/Paluello/jade-android/blob/main/LICENSE") }
         }
     }
 }

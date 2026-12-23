@@ -9,6 +9,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import me.paluello.jade.core.i18n.tr
 import me.paluello.jade.core.server.BridgeInfo
 import me.paluello.jade.core.server.JadeBridge
 
@@ -58,7 +59,7 @@ class BridgeModel(private val scope: CoroutineScope, private val relay: () -> St
             tunnel.stop(); state = State.Closed; throw e
         } catch (e: Throwable) {
             tunnel.stop()
-            state = State.Failed("Non raggiungo Jade-Server: ${e.message ?: "errore"}")
+            state = State.Failed(tr("Non raggiungo Jade-Server: %s", e.message ?: tr("errore")))
             false
         }
     }

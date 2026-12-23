@@ -11,6 +11,8 @@ import kotlinx.serialization.serializer
 import me.paluello.jade.core.http.HttpRequest
 import me.paluello.jade.core.http.HttpTransport
 import me.paluello.jade.core.http.buildUrl
+import me.paluello.jade.core.i18n.AppLanguage
+import me.paluello.jade.core.i18n.tr
 import me.paluello.jade.core.jellyfin.JellyfinError
 import me.paluello.jade.core.jellyfin.ServerAddress
 import java.net.URI
@@ -31,40 +33,41 @@ sealed class JadeServerError(message: String) : Exception(message) {
     class AlreadyInLibrary(val album: OwnedAlbum) : JadeServerError("already in library")
     object Decoding : JadeServerError("decoding")
 
-    /** Message shown to the person, in Italian. */
-    val italian: String
+    /** Message shown to the person, in the app language. */
+    val localized: String
         get() = when (this) {
-            InvalidAddress -> "L'indirizzo non è valido."
-            Unreachable -> "Non trovo Jade-Server a quell'indirizzo. Controlla che sia acceso e che il telefono sia nella stessa rete."
-            NotJadeServer -> "A quell'indirizzo risponde qualcosa, ma non è Jade-Server."
-            Unauthorized -> "Jade-Server non riconosce il tuo accesso a Jellyfin. Esci e rientra in Jade, poi riprova."
-            is Api -> ITALIAN[code] ?: apiMessage
-            is AlreadyInLibrary -> "Ce l'hai già in libreria: ${album.artist} – ${album.name}."
-            Decoding -> "Jade-Server ha risposto in un formato inatteso. Forse va aggiornato."
+            InvalidAddress -> tr("L'indirizzo non è valido.")
+            Unreachable -> tr("Non trovo Jade-Server a quell'indirizzo. Controlla che sia acceso e che il telefono sia nella stessa rete.")
+            NotJadeServer -> tr("A quell'indirizzo risponde qualcosa, ma non è Jade-Server.")
+            Unauthorized -> tr("Jade-Server non riconosce il tuo accesso a Jellyfin. Esci e rientra in Jade, poi riprova.")
+            is Api -> apiText(code) ?: apiMessage
+            is AlreadyInLibrary -> tr("Ce l'hai già in libreria: %s – %s.", album.artist, album.name)
+            Decoding -> tr("Jade-Server ha risposto in un formato inatteso. Forse va aggiornato.")
         }
 
     companion object {
-        private val ITALIAN = mapOf(
-            "jellyfin_unreachable" to "Jade-Server non riesce a raggiungere Jellyfin.",
-            "catalog_unavailable" to "MusicBrainz non risponde in questo momento. Riprova tra poco.",
-            "not_found" to "Non trovato.",
-            "no_edition" to "Questo album non ha edizioni da scaricare.",
-            "no_tracks" to "Questa edizione non ha l'elenco dei brani su MusicBrainz.",
-            "invalid_state" to "Questa azione non è più possibile: la richiesta è cambiata nel frattempo.",
-            "unknown_candidate" to "Questa copia non è più disponibile.",
-            "busy" to "L'album si sta spostando nella libreria, riprova tra un momento.",
-            "admin_only" to "Solo un amministratore di Jellyfin può farlo.",
-            "no_seed" to "Scegli un brano, un album o un artista.",
-            "would_remove_all" to "Di ogni album deve restare almeno una copia.",
-            "not_a_duplicate" to "La libreria è cambiata: ricarica il controllo e riprova.",
-            "confirm_required" to "Serve la conferma prima di spostare file.",
-            "already_exists" to "Nella libreria c'è già una cartella con quel nome.",
-        )
+        private fun apiText(code: String): String? = when (code) {
+            "jellyfin_unreachable" -> tr("Jade-Server non riesce a raggiungere Jellyfin.")
+            "catalog_unavailable" -> tr("MusicBrainz non risponde in questo momento. Riprova tra poco.")
+            "not_found" -> tr("Non trovato.")
+            "no_edition" -> tr("Questo album non ha edizioni da scaricare.")
+            "no_tracks" -> tr("Questa edizione non ha l'elenco dei brani su MusicBrainz.")
+            "invalid_state" -> tr("Questa azione non è più possibile: la richiesta è cambiata nel frattempo.")
+            "unknown_candidate" -> tr("Questa copia non è più disponibile.")
+            "busy" -> tr("L'album si sta spostando nella libreria, riprova tra un momento.")
+            "admin_only" -> tr("Solo un amministratore di Jellyfin può farlo.")
+            "no_seed" -> tr("Scegli un brano, un album o un artista.")
+            "would_remove_all" -> tr("Di ogni album deve restare almeno una copia.")
+            "not_a_duplicate" -> tr("La libreria è cambiata: ricarica il controllo e riprova.")
+            "confirm_required" -> tr("Serve la conferma prima di spostare file.")
+            "already_exists" -> tr("Nella libreria c'è già una cartella con quel nome.")
+            else -> null
+        }
     }
 }
 
-/** Italian message for any error from Jade-Server calls. */
-val Throwable.jadeServerMessage: String get() = (this as? JadeServerError)?.italian ?: (message ?: "Errore sconosciuto")
+/** Message, in the app language, for any error from Jade-Server calls. */
+val Throwable.jadeServerMessage: String get() = (this as? JadeServerError)?.localized ?: (message ?: tr("Errore sconosciuto"))
 
 internal val serverJson = Json {
     ignoreUnknownKeys = true
@@ -196,20 +199,20 @@ class JadeServerClient(
 
     // region Mixes
 
-    suspend fun mixes(language: String = "it", zone: ZoneId = ZoneId.systemDefault()): List<MixSummary> =
+    suspend fun mixes(language: String = AppLanguage.code, zone: ZoneId = ZoneId.systemDefault()): List<MixSummary> =
         get<MixList>("mixes", mixQuery(language, zone)).mixes
 
-    suspend fun mix(id: String, language: String = "it", zone: ZoneId = ZoneId.systemDefault()): MixDetail =
+    suspend fun mix(id: String, language: String = AppLanguage.code, zone: ZoneId = ZoneId.systemDefault()): MixDetail =
         get("mixes/${pathSafe(id)}", mixQuery(language, zone))
 
     /** "Altri brani": the mix made again with other songs (same id). Some mixes come back as they were. */
-    suspend fun refreshMix(id: String, language: String = "it", zone: ZoneId = ZoneId.systemDefault()): MixDetail =
+    suspend fun refreshMix(id: String, language: String = AppLanguage.code, zone: ZoneId = ZoneId.systemDefault()): MixDetail =
         decode(MixDetail.serializer(), send(request("POST", "mixes/${pathSafe(id)}/refresh", mixQuery(language, zone), "{}".encodeToByteArray())))
 
-    suspend fun mixOptions(language: String = "it"): MixOptions = get("mixes/options", listOf("lang" to language))
+    suspend fun mixOptions(language: String = AppLanguage.code): MixOptions = get("mixes/options", listOf("lang" to language))
 
     /** "Crea un mix": a new mix (kind `custom`, kept 7 days). 409 `learning` and 404 `nothing_found` come as [JadeServerError.Api]. */
-    suspend fun createMix(mood: String?, seed: MixSeed?, minutes: Int, language: String = "it", zone: ZoneId = ZoneId.systemDefault()): MixDetail {
+    suspend fun createMix(mood: String?, seed: MixSeed?, minutes: Int, language: String = AppLanguage.code, zone: ZoneId = ZoneId.systemDefault()): MixDetail {
         val body = buildJsonObject {
             put("minutes", minutes)
             if (mood != null) put("mood", mood)

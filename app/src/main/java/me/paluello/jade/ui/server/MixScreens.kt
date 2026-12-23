@@ -76,6 +76,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import me.paluello.jade.AppModel
+import me.paluello.jade.core.i18n.tr
 import me.paluello.jade.core.logic.Format
 import me.paluello.jade.core.logic.LocalMix
 import me.paluello.jade.core.logic.MixCalendar
@@ -210,16 +211,16 @@ private suspend fun AppModel.mixesFromSuggestions(): Pair<List<HomeMix>, Boolean
         learning = list.isLearning
         val picked = mixSongs(list.tracks)
         if (picked.size >= 5) {
-            mixes += HomeMix("server-for-you", "daily", MixCalendar.title(Instant.now(), ZoneId.systemDefault()), "Il tuo mix di oggi",
-                "Scelto da Jade-Server in base a quello che ascolti. Cambia ogni giorno.", null, HomeMix.Source.SUGGESTIONS,
+            mixes += HomeMix("server-for-you", "daily", MixCalendar.title(Instant.now(), ZoneId.systemDefault()), tr("Il tuo mix di oggi"),
+                tr("Scelto da Jade-Server in base a quello che ascolti. Cambia ogni giorno."), null, HomeMix.Source.SUGGESTIONS,
                 picked.mapNotNull { it.track.albumId }.distinct().take(3), picked, picked.size)
         }
     }
     runCatching { jadeServer.rediscover() }.getOrNull()?.let { list ->
         val picked = mixSongs(list.tracks)
         if (picked.size >= 5) {
-            mixes += HomeMix("server-rediscover", "rediscover", "Riscopri", "Li amavi, non li senti da un po'",
-                "Brani che hai ascoltato tanto e poi lasciato lì.", null, HomeMix.Source.SUGGESTIONS,
+            mixes += HomeMix("server-rediscover", "rediscover", tr("Riscopri"), tr("Li amavi, non li senti da un po'"),
+                tr("Brani che hai ascoltato tanto e poi lasciato lì."), null, HomeMix.Source.SUGGESTIONS,
                 picked.mapNotNull { it.track.albumId }.distinct().take(3), picked, picked.size)
         }
     }
@@ -246,7 +247,7 @@ fun MixesSection(mixes: List<HomeMix>, reload: suspend () -> Unit) {
         MixHeroCard(today, Modifier.padding(horizontal = 16.dp))
         if (mixes.size > 1) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Altri mix per te", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+                Text(tr("Altri mix per te"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(horizontal = 16.dp))
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(mixes.drop(1), key = { it.id }) { mix -> MixCard(mix) { navigator.push(Route.MixPage(mix)) } }
@@ -263,7 +264,7 @@ fun MixesSection(mixes: List<HomeMix>, reload: suspend () -> Unit) {
             ) {
                 Icon(Icons.Filled.Add, null, tint = Jade, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Crea un mix dal tuo umore", color = Jade, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                Text(tr("Crea un mix dal tuo umore"), color = Jade, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
             }
         }
     }
@@ -314,11 +315,11 @@ fun MixHeroCard(mix: HomeMix, modifier: Modifier = Modifier) {
         Box(
             Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp)).background(MixColors.color(mix))
                 .clickable { navigator.push(Route.MixPage(mix)) }
-                .semantics { contentDescription = "${mix.title}, il tuo mix di oggi" },
+                .semantics { contentDescription = tr("%s, il tuo mix di oggi", mix.title) },
         ) {
             CoverFan(mix.coverAlbumIds, 64.dp, Modifier.align(Alignment.TopEnd).offset(x = 14.dp, y = 22.dp))
             Column(Modifier.fillMaxSize().padding(16.dp)) {
-                Text("IL TUO MIX DI OGGI", fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = Color.White.copy(alpha = 0.85f))
+                Text(tr("IL TUO MIX DI OGGI"), fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = Color.White.copy(alpha = 0.85f))
                 Spacer(Modifier.weight(1f))
                 MixTitle(mix.title, 30.sp)
                 Spacer(Modifier.height(6.dp))
@@ -328,7 +329,7 @@ fun MixHeroCard(mix: HomeMix, modifier: Modifier = Modifier) {
         }
         Box(
             Modifier.align(Alignment.BottomEnd).padding(16.dp).size(52.dp).clip(CircleShape).background(Jade)
-                .clickable { play() }.semantics { contentDescription = "Riproduci ${mix.title}" },
+                .clickable { play() }.semantics { contentDescription = tr("Riproduci %s", mix.title) },
             contentAlignment = Alignment.Center,
         ) {
             if (starting) CircularProgressIndicator(Modifier.size(22.dp), color = Color.Black, strokeWidth = 2.dp)
@@ -386,19 +387,19 @@ fun MixDetailScreen(mix: HomeMix) {
     val meta = buildList {
         add(Format.songs(if (songs.isEmpty()) mix.trackCount else songs.size))
         if (songs.isNotEmpty()) add(Format.totalMinutes(tracks.map { it.durationSeconds }))
-        if (mix.source == HomeMix.Source.LOCAL) add("Fatto da Jade sul telefono")
+        if (mix.source == HomeMix.Source.LOCAL) add(tr("Fatto da Jade sul telefono"))
     }.joinToString(" · ")
 
     Page(mix.title, actions = {
         DownloadButton(tracks)
         Box {
-            IconButton(onClick = { menu = true }, enabled = tracks.isNotEmpty() || mix.canDelete) { Icon(Icons.Filled.MoreHoriz, "Altro") }
+            IconButton(onClick = { menu = true }, enabled = tracks.isNotEmpty() || mix.canDelete) { Icon(Icons.Filled.MoreHoriz, tr("Altro")) }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 if (tracks.isNotEmpty()) {
-                    MenuItem("Riproduci dopo", Icons.AutoMirrored.Filled.QueueMusic) { menu = false; model.playNext(tracks) }
-                    MenuItem("Aggiungi in coda", Icons.AutoMirrored.Filled.PlaylistAdd) { menu = false; model.addToQueue(tracks) }
+                    MenuItem(tr("Riproduci dopo"), Icons.AutoMirrored.Filled.QueueMusic) { menu = false; model.playNext(tracks) }
+                    MenuItem(tr("Aggiungi in coda"), Icons.AutoMirrored.Filled.PlaylistAdd) { menu = false; model.addToQueue(tracks) }
                 }
-                if (mix.canDelete) MenuItem("Elimina mix", Icons.Filled.Delete, destructive = true) {
+                if (mix.canDelete) MenuItem(tr("Elimina mix"), Icons.Filled.Delete, destructive = true) {
                     menu = false
                     scope.launch { runCatching { model.jadeServer.deleteMix(mix.id) }; navigator.pop() }
                 }
@@ -421,7 +422,7 @@ fun MixDetailScreen(mix: HomeMix) {
                 }
             }
             if (songs.isEmpty()) item {
-                if (failed) EmptyState("Mix non disponibile", Icons.Filled.WifiOff, "Jade-Server non risponde. Riprova tra poco.")
+                if (failed) EmptyState(tr("Mix non disponibile"), Icons.Filled.WifiOff, tr("Jade-Server non risponde. Riprova tra poco."))
                 else Loading()
             }
             items(songs, key = { it.track.id }) { song ->
@@ -449,7 +450,7 @@ fun MixDetailScreen(mix: HomeMix) {
                     shape = RoundedCornerShape(12.dp),
                 ) {
                     if (refreshing) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }
-                    Text("Altri brani così", fontWeight = FontWeight.SemiBold, color = Color.White)
+                    Text(tr("Altri brani così"), fontWeight = FontWeight.SemiBold, color = Color.White)
                 }
             }
         }
@@ -482,7 +483,7 @@ fun CreateMixSheet(onDismiss: () -> Unit) {
             options = loaded
             minutes = if (60 in loaded.minutes) 60 else loaded.minutes.firstOrNull() ?: 60
         } catch (e: Exception) {
-            problem = "Jade-Server non risponde, o è una versione che non sa ancora creare mix."
+            problem = tr("Jade-Server non risponde, o è una versione che non sa ancora creare mix.")
         }
     }
 
@@ -499,19 +500,19 @@ fun CreateMixSheet(onDismiss: () -> Unit) {
                 val detail = model.jadeServer.createMix(mood, seed, minutes)
                 val songs = model.mixSongs(detail.tracks)
                 if (songs.isEmpty()) {
-                    problem = "Il mix è vuoto: i brani non sono ancora nella libreria del telefono. Aggiorna la libreria e riprova."
+                    problem = tr("Il mix è vuoto: i brani non sono ancora nella libreria del telefono. Aggiorna la libreria e riprova.")
                 } else {
                     model.play(songs.map { it.track }, context = "mix:${detail.id}")
                     onDismiss()
                 }
             } catch (e: JadeServerError.Api) {
                 problem = when (e.code) {
-                    "learning" -> "Jade-Server non conosce ancora abbastanza i tuoi ascolti. Ascolta un po' di musica e riprova."
-                    "nothing_found" -> "Non ho trovato brani adatti. Prova un altro umore o un altro genere."
+                    "learning" -> tr("Jade-Server non conosce ancora abbastanza i tuoi ascolti. Ascolta un po' di musica e riprova.")
+                    "nothing_found" -> tr("Non ho trovato brani adatti. Prova un altro umore o un altro genere.")
                     else -> e.apiMessage
                 }
             } catch (e: Exception) {
-                problem = "Jade-Server non risponde. Riprova tra poco."
+                problem = tr("Jade-Server non risponde. Riprova tra poco.")
             }
             working = false
         }
@@ -521,26 +522,26 @@ fun CreateMixSheet(onDismiss: () -> Unit) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Crea un mix", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                TextButton(onClick = onDismiss) { Text("Annulla") }
+                Text(tr("Crea un mix"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                TextButton(onClick = onDismiss) { Text(tr("Annulla")) }
             }
             val loaded = options
             if (loaded != null) {
-                ChipGroup("Come ti senti?") {
+                ChipGroup(tr("Come ti senti?")) {
                     loaded.moods.forEach { item -> Chip(item.name, mood == item.key) { mood = if (mood == item.key) null else item.key } }
                 }
-                ChipGroup("Da dove parto?") {
-                    Chip("Tutta la libreria", start == MixStart.LIBRARY) { start = MixStart.LIBRARY }
-                    if (loaded.genres.isNotEmpty()) Chip("Un genere", start == MixStart.GENRE) {
+                ChipGroup(tr("Da dove parto?")) {
+                    Chip(tr("Tutta la libreria"), start == MixStart.LIBRARY) { start = MixStart.LIBRARY }
+                    if (loaded.genres.isNotEmpty()) Chip(tr("Un genere"), start == MixStart.GENRE) {
                         start = MixStart.GENRE
                         if (genre == null) genre = loaded.genres.first().key
                     }
-                    Chip("I miei più ascoltati", start == MixStart.TOP) { start = MixStart.TOP }
+                    Chip(tr("I miei più ascoltati"), start == MixStart.TOP) { start = MixStart.TOP }
                 }
-                if (start == MixStart.GENRE) ChipGroup("Quale genere?") {
+                if (start == MixStart.GENRE) ChipGroup(tr("Quale genere?")) {
                     loaded.genres.forEach { item -> Chip(item.name, genre == item.key) { genre = item.key } }
                 }
-                ChipGroup("Quanto dura?") {
+                ChipGroup(tr("Quanto dura?")) {
                     loaded.minutes.forEach { value -> Chip(length(value), minutes == value) { minutes = value } }
                 }
                 problem?.let { Text(it, color = Color(0xFFFF453A), fontSize = 15.sp) }
@@ -549,12 +550,12 @@ fun CreateMixSheet(onDismiss: () -> Unit) {
                     colors = ButtonDefaults.buttonColors(containerColor = Jade, contentColor = Color.Black),
                 ) {
                     if (working) { CircularProgressIndicator(Modifier.size(18.dp), color = Color.Black, strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }
-                    Text("Crea e ascolta", fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+                    Text(tr("Crea e ascolta"), fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
                 }
-                Text("Il mix resta in Home per una settimana.", fontSize = 13.sp, color = Secondary,
+                Text(tr("Il mix resta in Home per una settimana."), fontSize = 13.sp, color = Secondary,
                     modifier = Modifier.align(Alignment.CenterHorizontally))
             } else if (problem != null) {
-                EmptyState("Non riesco a creare mix", Icons.Filled.WifiOff, problem)
+                EmptyState(tr("Non riesco a creare mix"), Icons.Filled.WifiOff, problem)
             } else {
                 Loading(Modifier.heightIn(min = 200.dp))
             }
@@ -563,10 +564,10 @@ fun CreateMixSheet(onDismiss: () -> Unit) {
 }
 
 private fun length(minutes: Int): String = when {
-    minutes < 60 -> "$minutes min"
-    minutes == 60 -> "1 ora"
-    minutes % 60 == 0 -> "${minutes / 60} ore"
-    else -> "${minutes / 60} h ${minutes % 60} min"
+    minutes < 60 -> tr("%s min", minutes)
+    minutes == 60 -> tr("1 ora")
+    minutes % 60 == 0 -> tr("%s ore", minutes / 60)
+    else -> tr("%s h %s min", minutes / 60, minutes % 60)
 }
 
 @Composable

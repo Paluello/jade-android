@@ -80,6 +80,7 @@ import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import me.paluello.jade.JamJoinRequest
+import me.paluello.jade.core.i18n.tr
 import me.paluello.jade.core.jam.Jam
 import me.paluello.jade.core.jam.JamAlbum
 import me.paluello.jade.core.jam.JamEdit
@@ -109,25 +110,25 @@ fun JamScreen() {
     var name by remember { mutableStateOf(model.jamName) }
     val host = model.jamHost
     val inJam = model.jamGuest.isActive
-    Page("Ascolta insieme") { padding ->
+    Page(tr("Ascolta insieme")) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
-            SettingsGroup(footer = if (inJam) "Sei già in una Jam: la trovi nel lettore." else null) {
+            SettingsGroup(footer = if (inJam) tr("Sei già in una Jam: la trovi nel lettore.") else null) {
                 if (!inJam) SettingsRow(
-                    if (host.isOpen) "Stanza aperta" else "Apri una stanza", Icons.Filled.Groups, Pink,
-                    subtitle = if (host.isOpen) "${host.guests.size} in ascolto" else "Fino a 5 amici, anche da casa loro",
+                    if (host.isOpen) tr("Stanza aperta") else tr("Apri una stanza"), Icons.Filled.Groups, Pink,
+                    subtitle = if (host.isOpen) tr("%s in ascolto", host.guests.size) else tr("Fino a 5 amici, anche da casa loro"),
                 ) { showsHost = true }
                 if (!host.isOpen && !inJam) {
-                    SettingsRow("Entra con un invito", Icons.Filled.ConfirmationNumber, Color(0xFF8E8E93)) { model.jamJoin = JamJoinRequest() }
+                    SettingsRow(tr("Entra con un invito"), Icons.Filled.ConfirmationNumber, Color(0xFF8E8E93)) { model.jamJoin = JamJoinRequest() }
                 }
             }
             SettingsGroup(
-                header = "Il tuo nome nella stanza",
-                footer = "Gli amici vedono questo nome accanto ai brani che aggiungi. Il relay si cambia in Impostazioni › Connessione.",
+                header = tr("Il tuo nome nella stanza"),
+                footer = tr("Gli amici vedono questo nome accanto ai brani che aggiungi. Il relay si cambia in Impostazioni › Connessione."),
             ) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it; model.saveJamName(it) },
-                    placeholder = { Text(model.session?.userName ?: "Il tuo nome") },
+                    placeholder = { Text(model.session?.userName ?: tr("Il tuo nome")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
                 )
@@ -159,55 +160,55 @@ fun JamHostSheet(onDismiss: () -> Unit) {
                 JamHostModel.Status.Off, is JamHostModel.Status.Failed -> {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Icon(Icons.Filled.Groups, null, tint = Jade)
-                        Text("Ascolta insieme", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Jade)
+                        Text(tr("Ascolta insieme"), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Jade)
                     }
-                    Text("Fino a ${Jam.MAX_GUESTS} amici sentono quello che ascolti tu, nello stesso momento, anche da casa loro. Vedono la coda e possono aggiungere, togliere e spostare i brani.")
-                    Text("La musica parte da questo telefono: tienilo acceso e collegato. Se non sei a casa, si possono ascoltare solo i brani scaricati.", color = Secondary)
+                    Text(tr("Fino a %s amici sentono quello che ascolti tu, nello stesso momento, anche da casa loro. Vedono la coda e possono aggiungere, togliere e spostare i brani.", Jam.MAX_GUESTS))
+                    Text(tr("La musica parte da questo telefono: tienilo acceso e collegato. Se non sei a casa, si possono ascoltare solo i brani scaricati."), color = Secondary)
                     if (status is JamHostModel.Status.Failed) Text(status.message, color = StatusOrange)
-                    SetupButton("Apri la stanza") { host.open() }
+                    SetupButton(tr("Apri la stanza")) { host.open() }
                 }
                 JamHostModel.Status.Starting -> Row(
                     Modifier.fillMaxWidth().padding(vertical = 24.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
                 ) {
                     CircularProgressIndicator(color = Jade, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
-                    Text("Apro la stanza…")
+                    Text(tr("Apro la stanza…"))
                 }
                 is JamHostModel.Status.Open -> {
-                    Text("Ascolta insieme", fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.CenterHorizontally))
+                    Text(tr("Ascolta insieme"), fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.CenterHorizontally))
                     QrCode(status.invite, Modifier.align(Alignment.CenterHorizontally))
-                    Text("Inquadra con la fotocamera del telefono di chi vuoi invitare. Serve Jade installata.",
+                    Text(tr("Inquadra con la fotocamera del telefono di chi vuoi invitare. Serve Jade installata."),
                         fontSize = 13.sp, color = Secondary, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(GroupColor)) {
-                        ActionRow("Manda l'invito", Icons.Filled.Share) {
+                        ActionRow(tr("Manda l'invito"), Icons.Filled.Share) {
                             val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-                                .putExtra(Intent.EXTRA_SUBJECT, "Ascolta insieme su Jade")
-                                .putExtra(Intent.EXTRA_TEXT, "Apri Jade, tocca \"Entra con un invito\" e incolla questo codice.\n\n${status.invite}")
-                            runCatching { context.startActivity(Intent.createChooser(send, "Manda l'invito")) }
+                                .putExtra(Intent.EXTRA_SUBJECT, tr("Ascolta insieme su Jade"))
+                                .putExtra(Intent.EXTRA_TEXT, tr("Apri Jade, tocca \"Entra con un invito\" e incolla questo codice.\n\n%s", status.invite))
+                            runCatching { context.startActivity(Intent.createChooser(send, tr("Manda l'invito"))) }
                         }
                         HorizontalDivider(color = Line)
-                        ActionRow(if (copied) "Invito copiato" else "Copia l'invito", if (copied) Icons.Filled.Check else Icons.Filled.ContentCopy) {
+                        ActionRow(if (copied) tr("Invito copiato") else tr("Copia l'invito"), if (copied) Icons.Filled.Check else Icons.Filled.ContentCopy) {
                             copy(context, status.invite)
                             copied = true
                         }
                     }
-                    Text("L'invito vale finché la stanza è aperta.", fontSize = 13.sp, color = Secondary)
-                    Text("IN ASCOLTO (${host.guests.size} DI ${Jam.MAX_GUESTS})", fontSize = 13.sp, color = Secondary, modifier = Modifier.padding(top = 8.dp))
+                    Text(tr("L'invito vale finché la stanza è aperta."), fontSize = 13.sp, color = Secondary)
+                    Text(tr("IN ASCOLTO (%s DI %s)", host.guests.size, Jam.MAX_GUESTS), fontSize = 13.sp, color = Secondary, modifier = Modifier.padding(top = 8.dp))
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(GroupColor)) {
-                        if (host.guests.isEmpty()) Text("Ancora nessuno", color = Secondary, modifier = Modifier.padding(16.dp))
+                        if (host.guests.isEmpty()) Text(tr("Ancora nessuno"), color = Secondary, modifier = Modifier.padding(16.dp))
                         host.guests.forEachIndexed { i, guest ->
                             if (i > 0) HorizontalDivider(color = Line)
                             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Filled.Person, null, tint = Jade, modifier = Modifier.size(20.dp))
                                 Text(guest.name, modifier = Modifier.weight(1f).padding(start = 12.dp))
-                                TextButton(onClick = { scope.launch { host.remove(guest) } }) { Text("Fai uscire", color = Danger) }
+                                TextButton(onClick = { scope.launch { host.remove(guest) } }) { Text(tr("Fai uscire"), color = Danger) }
                             }
                         }
                     }
-                    Text("AUDIO SU QUESTO TELEFONO", fontSize = 13.sp, color = Secondary, modifier = Modifier.padding(top = 8.dp))
+                    Text(tr("AUDIO SU QUESTO TELEFONO"), fontSize = 13.sp, color = Secondary, modifier = Modifier.padding(top = 8.dp))
                     HostAudioRow()
                     TextButton(onClick = { scope.launch { host.close() } }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                        Text("Chiudi la stanza", color = Danger)
+                        Text(tr("Chiudi la stanza"), color = Danger)
                     }
                 }
             }
@@ -236,13 +237,13 @@ private fun HostAudioRow() {
     }
     val error = player.playbackError
     val (text, warns) = when {
-        player.current == null -> "Niente in riproduzione: scegli un brano" to false
-        error != null -> "Non si sente: $error" to true
-        !player.isPlaying -> "In pausa" to false
-        player.isStalled -> "Carico il brano…" to false
-        isSilent -> "Il volume è a zero" to true
-        output.isEmpty() -> "In riproduzione" to false
-        else -> "Si sente da: $output" to false
+        player.current == null -> tr("Niente in riproduzione: scegli un brano") to false
+        error != null -> tr("Non si sente: %s", error) to true
+        !player.isPlaying -> tr("In pausa") to false
+        player.isStalled -> tr("Carico il brano…") to false
+        isSilent -> tr("Il volume è a zero") to true
+        output.isEmpty() -> tr("In riproduzione") to false
+        else -> tr("Si sente da: %s", output) to false
     }
     Text(text, color = if (warns) StatusOrange else Secondary,
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(GroupColor).padding(16.dp))
@@ -258,7 +259,7 @@ private fun ActionRow(title: String, icon: ImageVector, onClick: () -> Unit) {
 
 private fun copy(context: Context, text: String) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    clipboard.setPrimaryClip(ClipData.newPlainText("Invito Jade", text))
+    clipboard.setPrimaryClip(ClipData.newPlainText(tr("Invito Jade"), text))
 }
 
 @Composable
@@ -275,7 +276,7 @@ private fun QrCode(text: String, modifier: Modifier = Modifier) {
         }.getOrNull()
     } ?: return
     Box(modifier.size(220.dp).clip(RoundedCornerShape(16.dp)).background(Color.White).padding(12.dp)) {
-        Image(bitmap, "Codice QR dell'invito", Modifier.fillMaxSize(), filterQuality = FilterQuality.None)
+        Image(bitmap, tr("Codice QR dell'invito"), Modifier.fillMaxSize(), filterQuality = FilterQuality.None)
     }
 }
 
@@ -298,20 +299,20 @@ fun JamJoinSheet(request: JamJoinRequest, onDismiss: () -> Unit) {
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text("Entra con un invito", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(tr("Entra con un invito"), fontSize = 20.sp, fontWeight = FontWeight.Bold)
             parsed?.hostName?.takeIf { it.isNotEmpty() }?.let { host ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Icon(Icons.Filled.Groups, null, tint = Jade)
-                    Text("$host ti invita ad ascoltare insieme", color = Jade)
+                    Text(tr("%s ti invita ad ascoltare insieme", host), color = Jade)
                 }
             }
-            Text("COME TI VEDONO GLI ALTRI", fontSize = 13.sp, color = Secondary)
-            OutlinedTextField(value = name, onValueChange = { name = it }, placeholder = { Text("Il tuo nome") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            Text(tr("COME TI VEDONO GLI ALTRI"), fontSize = 13.sp, color = Secondary)
+            OutlinedTextField(value = name, onValueChange = { name = it }, placeholder = { Text(tr("Il tuo nome")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             if (!fromLink) {
-                Text("INVITO", fontSize = 13.sp, color = Secondary)
+                Text(tr("INVITO"), fontSize = 13.sp, color = Secondary)
                 OutlinedTextField(
                     value = inviteText, onValueChange = { inviteText = it },
-                    placeholder = { Text("Incolla l'invito") },
+                    placeholder = { Text(tr("Incolla l'invito")) },
                     minLines = 3, maxLines = 6,
                     textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp),
                     modifier = Modifier.fillMaxWidth(),
@@ -322,14 +323,14 @@ fun JamJoinSheet(request: JamJoinRequest, onDismiss: () -> Unit) {
                         clipboard.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()?.let { inviteText = it }
                     }) {
                         Icon(Icons.Filled.ContentPaste, null, tint = Jade, modifier = Modifier.size(18.dp))
-                        Text("  Incolla dagli appunti", color = Jade)
+                        Text(tr("  Incolla dagli appunti"), color = Jade)
                     }
                 }
-                Text("Chi ti invita lo trova in Ascolta insieme. Se inquadri il suo codice QR con la fotocamera, Jade si apre da sola.", fontSize = 13.sp, color = Secondary)
+                Text(tr("Chi ti invita lo trova in Ascolta insieme. Se inquadri il suo codice QR con la fotocamera, Jade si apre da sola."), fontSize = 13.sp, color = Secondary)
             }
             val invite = parsed
             val canJoin = invite != null && name.isNotBlank()
-            SetupButton(if (canJoin) "Entra nella stanza" else if (invite == null) "Serve un invito valido" else "Scrivi il tuo nome", primary = canJoin) {
+            SetupButton(if (canJoin) tr("Entra nella stanza") else if (invite == null) tr("Serve un invito valido") else tr("Scrivi il tuo nome"), primary = canJoin) {
                 if (invite == null || !canJoin) return@SetupButton
                 val clean = name.trim()
                 model.saveJamName(clean)
@@ -337,7 +338,7 @@ fun JamJoinSheet(request: JamJoinRequest, onDismiss: () -> Unit) {
                 onDismiss()
                 model.jamGuest.join(invite, clean)
             }
-            TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("Annulla", color = Jade) }
+            TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text(tr("Annulla"), color = Jade) }
         }
     }
 }
@@ -379,13 +380,13 @@ internal fun JamSearchSheet(onDismiss: () -> Unit) {
             return@ModalBottomSheet
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Aggiungi", fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            TextButton(onClick = onDismiss) { Text("Fine", color = Jade) }
+            Text(tr("Aggiungi"), fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            TextButton(onClick = onDismiss) { Text(tr("Fine"), color = Jade) }
         }
         OutlinedTextField(
             value = text, onValueChange = { text = it },
             leadingIcon = { Icon(Icons.Filled.Search, null) },
-            placeholder = { Text("Brani, album, artisti") }, singleLine = true,
+            placeholder = { Text(tr("Brani, album, artisti")) }, singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
         )
         added?.let {
@@ -401,16 +402,16 @@ internal fun JamSearchSheet(onDismiss: () -> Unit) {
             ) {
                 Icon(Icons.Filled.Search, null, tint = Secondary, modifier = Modifier.size(40.dp))
                 if (text.isEmpty()) {
-                    Text("Cerca nella musica di ${guest.state?.hostName ?: "chi ospita"}", fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-                    Text("Brani, album e artisti della sua libreria.", color = Secondary, textAlign = TextAlign.Center)
+                    Text(tr("Cerca nella musica di %s", guest.state?.hostName ?: tr("chi ospita")), fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                    Text(tr("Brani, album e artisti della sua libreria."), color = Secondary, textAlign = TextAlign.Center)
                 } else {
-                    Text("Nessun risultato per \"$text\"", fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                    Text(tr("Nessun risultato per \"%s\"", text), fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
                 }
             }
         }
         LazyColumn(Modifier.fillMaxWidth().height(520.dp)) {
             if (albums.isNotEmpty()) {
-                item { Header(if (text.isEmpty()) "Aggiunti di recente" else "Album") }
+                item { Header(if (text.isEmpty()) tr("Aggiunti di recente") else tr("Album")) }
                 items(albums, key = { "a-" + it.id }) { a ->
                     Row(
                         Modifier.fillMaxWidth().clickable { album = a }.padding(horizontal = 20.dp, vertical = 8.dp),
@@ -425,21 +426,21 @@ internal fun JamSearchSheet(onDismiss: () -> Unit) {
                 }
             }
             if (tracks.isNotEmpty()) {
-                item { Header("Brani") }
+                item { Header(tr("Brani")) }
                 items(tracks, key = { "t-" + it.id }) { track ->
                     var menu by remember { mutableStateOf(false) }
                     Box {
                         Row(Modifier.fillMaxWidth().clickable { menu = true }.padding(horizontal = 20.dp, vertical = 8.dp)) { JamTrackRow(track) }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(text = { Text("Riproduci dopo") }, onClick = {
+                            DropdownMenuItem(text = { Text(tr("Riproduci dopo")) }, onClick = {
                                 menu = false
                                 guest.send(JamEdit.Add(listOf(track), next = true))
-                                added = "\"${track.name}\" suona dopo questo"
+                                added = tr("\"%s\" suona dopo questo", track.name)
                             })
-                            DropdownMenuItem(text = { Text("Aggiungi in fondo") }, onClick = {
+                            DropdownMenuItem(text = { Text(tr("Aggiungi in fondo")) }, onClick = {
                                 menu = false
                                 guest.send(JamEdit.Add(listOf(track), next = false))
-                                added = "\"${track.name}\" aggiunta in coda"
+                                added = tr("\"%s\" aggiunta in coda", track.name)
                             })
                         }
                     }
@@ -455,7 +456,7 @@ private fun AlbumTracks(album: JamAlbum, onBack: () -> Unit, onAdded: (String) -
     var tracks by remember(album.id) { mutableStateOf<List<JamTrack>?>(null) }
     LaunchedEffect(album.id) { tracks = guest.tracksOfAlbum(album.id) }
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Indietro") }
+        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Indietro")) }
         Text(album.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
     }
     val list = tracks
@@ -466,13 +467,13 @@ private fun AlbumTracks(album: JamAlbum, onBack: () -> Unit, onAdded: (String) -
     LazyColumn(Modifier.fillMaxWidth().height(560.dp)) {
         item {
             Column(Modifier.padding(horizontal = 12.dp)) {
-                TextButton(onClick = { guest.send(JamEdit.Add(list, next = false)); onAdded("\"${album.name}\" aggiunto in coda") }) {
+                TextButton(onClick = { guest.send(JamEdit.Add(list, next = false)); onAdded(tr("\"%s\" aggiunto in coda", album.name)) }) {
                     Icon(Icons.AutoMirrored.Filled.PlaylistAdd, null, tint = Jade)
-                    Text("  Aggiungi tutto in coda", color = Jade)
+                    Text(tr("  Aggiungi tutto in coda"), color = Jade)
                 }
-                TextButton(onClick = { guest.send(JamEdit.Add(list, next = true)); onAdded("\"${album.name}\" suona dopo questo") }) {
+                TextButton(onClick = { guest.send(JamEdit.Add(list, next = true)); onAdded(tr("\"%s\" suona dopo questo", album.name)) }) {
                     Icon(Icons.Filled.SkipNext, null, tint = Jade)
-                    Text("  Riproduci tutto dopo", color = Jade)
+                    Text(tr("  Riproduci tutto dopo"), color = Jade)
                 }
             }
         }
@@ -480,11 +481,11 @@ private fun AlbumTracks(album: JamAlbum, onBack: () -> Unit, onAdded: (String) -
             Row(
                 Modifier.fillMaxWidth().clickable {
                     guest.send(JamEdit.Add(listOf(track), next = false))
-                    onAdded("\"${track.name}\" aggiunta in coda")
+                    onAdded(tr("\"%s\" aggiunta in coda", track.name))
                 }.padding(horizontal = 20.dp, vertical = 8.dp),
             ) { JamTrackRow(track) }
         }
-        item { Text("Tocca un brano per aggiungerlo in coda.", fontSize = 13.sp, color = Secondary, modifier = Modifier.padding(20.dp)) }
+        item { Text(tr("Tocca un brano per aggiungerlo in coda."), fontSize = 13.sp, color = Secondary, modifier = Modifier.padding(20.dp)) }
     }
 }
 

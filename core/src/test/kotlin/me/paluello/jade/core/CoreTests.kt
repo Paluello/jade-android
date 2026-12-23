@@ -135,7 +135,7 @@ class JadeServerClientTests {
             client.requestAlbum("rg", null); fail()
         } catch (e: JadeServerError.AlreadyInLibrary) {
             assertEquals("Capienza", e.album.name)
-            assertEquals("Ce l'hai già in libreria: Vento Basso – Capienza.", e.italian)
+            assertEquals("Ce l'hai già in libreria: Vento Basso – Capienza.", e.localized)
         }
     }
 

@@ -33,14 +33,21 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import me.paluello.jade.R
+import me.paluello.jade.core.i18n.tr
 
 /**
  * The app icon: yellow (default) or black with the yellow dot, like the website title.
  * Each one is an activity-alias in the manifest; only one is enabled at a time.
  */
-enum class AppIcon(val alias: String, val label: String, val preview: Int) {
-    Giallo(".LauncherGiallo", "Giallo", R.drawable.icona_giallo),
-    Punto(".LauncherPunto", "Nero col punto", R.drawable.icona_punto);
+enum class AppIcon(val alias: String, val preview: Int) {
+    Giallo(".LauncherGiallo", R.drawable.icona_giallo),
+    Punto(".LauncherPunto", R.drawable.icona_punto);
+
+    val label: String
+        get() = when (this) {
+            Giallo -> tr("Giallo")
+            Punto -> tr("Nero col punto")
+        }
 
     private fun component(context: Context) = ComponentName(context.packageName, "me.paluello.jade$alias")
 
@@ -71,7 +78,7 @@ enum class AppIcon(val alias: String, val label: String, val preview: Int) {
 fun AppIconSection() {
     val context = LocalContext.current
     var current by remember { mutableStateOf(AppIcon.current(context)) }
-    FormSection("Icona", "Il launcher può metterci qualche secondo ad aggiornare l'icona.") {
+    FormSection(tr("Icona"), tr("Il launcher può metterci qualche secondo ad aggiornare l'icona.")) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(20.dp),
@@ -87,7 +94,7 @@ fun AppIconSection() {
                                 current = icon
                             }
                         }
-                        .semantics { selected = chosen; contentDescription = "Icona ${icon.label}" }
+                        .semantics { selected = chosen; contentDescription = tr("Icona %s", icon.label) }
                         .padding(4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {

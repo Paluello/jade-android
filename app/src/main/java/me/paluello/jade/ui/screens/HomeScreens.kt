@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import me.paluello.jade.core.i18n.tr
 import me.paluello.jade.data.Album
 import me.paluello.jade.ui.AlbumGrid
 import me.paluello.jade.ui.AlbumShelf
@@ -69,7 +70,7 @@ import java.time.LocalTime
 @Composable
 fun SyncStatus() {
     if (model.isOffline) {
-        Icon(Icons.Filled.WifiOff, "Offline", tint = Secondary, modifier = Modifier.padding(horizontal = 8.dp))
+        Icon(Icons.Filled.WifiOff, tr("Offline"), tint = Secondary, modifier = Modifier.padding(horizontal = 8.dp))
     } else if (model.isSyncing) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 8.dp)) {
             CircularProgressIndicator(Modifier.padding(2.dp).width(16.dp), strokeWidth = 2.dp)
@@ -86,7 +87,7 @@ fun DownloadsToolbarButton() {
     val active = model.downloads.activeCount
     IconButton(onClick = { navigator.push(Route.DownloadQueue) }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.Download, if (active > 0) "Download, $active in corso" else "Download", tint = if (active > 0) Jade else androidx.compose.ui.graphics.Color.White)
+            Icon(Icons.Outlined.Download, if (active > 0) tr("Download, %s in corso", active) else tr("Download"), tint = if (active > 0) Jade else androidx.compose.ui.graphics.Color.White)
             if (active > 0) Text(if (active > 999) "999+" else "$active", color = Jade, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         }
     }
@@ -116,9 +117,9 @@ fun HomeScreen() {
     LaunchedEffect(server.isConnected, model.isOffline, recentlyAdded.isEmpty()) { loadMixes() }
 
     val greeting = when (LocalTime.now().hour) {
-        in 5..12 -> "Buongiorno"
-        in 13..17 -> "Buon pomeriggio"
-        else -> "Buonasera"
+        in 5..12 -> tr("Buongiorno")
+        in 13..17 -> tr("Buon pomeriggio")
+        else -> tr("Buonasera")
     }
 
     Page(greeting, actions = { SyncStatus(); DownloadsToolbarButton() }) { padding ->
@@ -138,25 +139,25 @@ fun HomeScreen() {
                     ) {
                         Icon(Icons.Filled.AirplanemodeActive, null, tint = Jade)
                         Column(Modifier.weight(1f)) {
-                            Text("Sei offline", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            Text("Ascolti la musica scaricata sul dispositivo.", style = MaterialTheme.typography.bodyMedium, color = Secondary)
+                            Text(tr("Sei offline"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text(tr("Ascolti la musica scaricata sul dispositivo."), style = MaterialTheme.typography.bodyMedium, color = Secondary)
                         }
-                        TextButton(onClick = { navigator.push(Route.Downloads) }) { Text("Tutti", fontWeight = FontWeight.SemiBold) }
+                        TextButton(onClick = { navigator.push(Route.Downloads) }) { Text(tr("Tutti"), fontWeight = FontWeight.SemiBold) }
                     }
-                    AlbumShelf("Sul dispositivo", downloaded, 160.dp)
+                    AlbumShelf(tr("Sul dispositivo"), downloaded, 160.dp)
                     if (downloaded.isEmpty()) {
-                        EmptyState("Niente da ascoltare offline", Icons.Filled.WifiOff,
-                            "Quando torni online, scarica album e playlist con il tasto Scarica: qui li ritrovi anche senza connessione.")
+                        EmptyState(tr("Niente da ascoltare offline"), Icons.Filled.WifiOff,
+                            tr("Quando torni online, scarica album e playlist con il tasto Scarica: qui li ritrovi anche senza connessione."))
                     }
                 } else {
                     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            ShortcutTile("Brani piaciuti", Icons.Filled.Favorite, Modifier.weight(1f)) { navigator.push(Route.Liked) }
-                            ShortcutTile("Album", Icons.Filled.LibraryMusic, Modifier.weight(1f)) { navigator.push(Route.Albums) }
+                            ShortcutTile(tr("Brani piaciuti"), Icons.Filled.Favorite, Modifier.weight(1f)) { navigator.push(Route.Liked) }
+                            ShortcutTile(tr("Album"), Icons.Filled.LibraryMusic, Modifier.weight(1f)) { navigator.push(Route.Albums) }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            ShortcutTile("Artisti", Icons.Filled.Mic, Modifier.weight(1f)) { navigator.push(Route.Artists) }
-                            ShortcutTile("Casuale", Icons.Filled.Shuffle, Modifier.weight(1f)) {
+                            ShortcutTile(tr("Artisti"), Icons.Filled.Mic, Modifier.weight(1f)) { navigator.push(Route.Artists) }
+                            ShortcutTile(tr("Casuale"), Icons.Filled.Shuffle, Modifier.weight(1f)) {
                                 scope.launch {
                                     val tracks = model.library?.dao?.randomTracks(200).orEmpty()
                                     if (tracks.isNotEmpty()) model.play(tracks)
@@ -166,12 +167,12 @@ fun HomeScreen() {
                     }
                     if (learning && mixes.isEmpty()) LearningCard()
                     MixesSection(mixes, reload = { loadMixes() })
-                    AlbumShelf("Ascoltati di recente", recentlyPlayed, 160.dp)
-                    AlbumShelf("Aggiunti di recente", recentlyAdded, 130.dp)
+                    AlbumShelf(tr("Ascoltati di recente"), recentlyPlayed, 160.dp)
+                    AlbumShelf(tr("Aggiunti di recente"), recentlyAdded, 130.dp)
                 }
                 if (!model.isOffline && recentlyPlayed.isEmpty() && recentlyAdded.isEmpty()) {
-                    EmptyState("La libreria si sta caricando", Icons.Outlined.HomeWork,
-                        "Gli album compaiono qui appena finisce la prima sincronizzazione.")
+                    EmptyState(tr("La libreria si sta caricando"), Icons.Outlined.HomeWork,
+                        tr("Gli album compaiono qui appena finisce la prima sincronizzazione."))
                 }
             }
         }
@@ -188,7 +189,7 @@ fun LibraryHomeScreen() {
     var refreshing by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { model.jadeServer.refreshSummary() }
 
-    Page("Libreria", actions = { SyncStatus() }) { padding ->
+    Page(tr("Libreria"), actions = { SyncStatus() }) { padding ->
         PullToRefreshBox(
             isRefreshing = refreshing,
             onRefresh = { scope.launch { refreshing = true; model.syncInBackground(); model.jadeServer.refreshSummary(); refreshing = false } },
@@ -197,19 +198,19 @@ fun LibraryHomeScreen() {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        ShortcutTile("Playlist", Icons.AutoMirrored.Filled.QueueMusic, Modifier.weight(1f)) { navigator.push(Route.Playlists) }
-                        ShortcutTile("Brani piaciuti", Icons.Filled.Favorite, Modifier.weight(1f)) { navigator.push(Route.Liked) }
+                        ShortcutTile(tr("Playlist"), Icons.AutoMirrored.Filled.QueueMusic, Modifier.weight(1f)) { navigator.push(Route.Playlists) }
+                        ShortcutTile(tr("Brani piaciuti"), Icons.Filled.Favorite, Modifier.weight(1f)) { navigator.push(Route.Liked) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        ShortcutTile("Artisti", Icons.Filled.Mic, Modifier.weight(1f)) { navigator.push(Route.Artists) }
-                        ShortcutTile("Album", Icons.Filled.LibraryMusic, Modifier.weight(1f)) { navigator.push(Route.Albums) }
+                        ShortcutTile(tr("Artisti"), Icons.Filled.Mic, Modifier.weight(1f)) { navigator.push(Route.Artists) }
+                        ShortcutTile(tr("Album"), Icons.Filled.LibraryMusic, Modifier.weight(1f)) { navigator.push(Route.Albums) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        ShortcutTile("Scaricati", Icons.Filled.DownloadForOffline, Modifier.weight(1f)) { navigator.push(Route.Downloads) }
-                        ShortcutTile("Richieste", Icons.Filled.Inbox, Modifier.weight(1f), badge = model.jadeServer.summary.needsYou) { navigator.push(Route.Requests) }
+                        ShortcutTile(tr("Scaricati"), Icons.Filled.DownloadForOffline, Modifier.weight(1f)) { navigator.push(Route.Downloads) }
+                        ShortcutTile(tr("Richieste"), Icons.Filled.Inbox, Modifier.weight(1f), badge = model.jadeServer.summary.needsYou) { navigator.push(Route.Requests) }
                     }
                 }
-                Text("Aggiunti di recente", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(tr("Aggiunti di recente"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 AlbumGrid(albums)
             }
         }

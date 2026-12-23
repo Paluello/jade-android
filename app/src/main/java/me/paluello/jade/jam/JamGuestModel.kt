@@ -14,6 +14,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import me.paluello.jade.core.i18n.tr
 import me.paluello.jade.core.jam.Jam
 import me.paluello.jade.core.jam.JamAlbum
 import me.paluello.jade.core.jam.JamClock
@@ -84,7 +85,7 @@ class JamGuestModel(context: Context, private val scope: CoroutineScope, private
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Throwable) {
-                end("Non riesco a raggiungere ${invite.hostName ?: "chi ti ha invitato"}. Controlla che la stanza sia ancora aperta e riprova.")
+                end(tr("Non riesco a raggiungere %s. Controlla che la stanza sia ancora aperta e riprova.", invite.hostName ?: tr("chi ti ha invitato")))
             }
         }
     }
@@ -93,7 +94,7 @@ class JamGuestModel(context: Context, private val scope: CoroutineScope, private
     fun showDemo(demo: JamRoomState) {
         state = demo
         myId = demo.guests.firstOrNull()?.id
-        linkInfo = "Diretto · 24 ms"
+        linkInfo = tr("Diretto · 24 ms")
         status = Status.Joined
     }
 
@@ -137,7 +138,7 @@ class JamGuestModel(context: Context, private val scope: CoroutineScope, private
             val message = try { channel.nextMessage() } catch (e: CancellationException) { throw e } catch (_: Throwable) { null }
             if (message == null) {
                 // From its own coroutine: end() stops this loop's.
-                scope.launch { end("La connessione con la stanza si è interrotta.") }
+                scope.launch { end(tr("La connessione con la stanza si è interrotta.")) }
                 return
             }
             handle(message)
@@ -186,8 +187,8 @@ class JamGuestModel(context: Context, private val scope: CoroutineScope, private
         while (true) {
             val paths = runCatching { connection.paths() }.getOrNull().orEmpty()
             val path = paths.firstOrNull { it.isSelected } ?: paths.firstOrNull()
-            var info = if (path != null) "${if (path.isRelay) "Tramite relay" else "Diretto"} · ${path.rttMs} ms" else "Cerco la strada…"
-            if (!clock.isReady) info += " · orologio non ancora allineato"
+            var info = if (path != null) "${if (path.isRelay) tr("Tramite relay") else tr("Diretto")} · ${path.rttMs} ms" else tr("Cerco la strada…")
+            if (!clock.isReady) info += tr(" · orologio non ancora allineato")
             linkInfo = info
             delay(3_000)
         }

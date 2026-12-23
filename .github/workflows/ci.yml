@@ -66,8 +66,9 @@ jobs:
       - name: Save screenshots in the branch
         if: github.event_name == 'push'
         run: |
-          mkdir -p docs/screenshots
+          mkdir -p docs/screenshots/en
           for f in shots/*.png; do cp "$f" docs/screenshots/; done
+          for f in shots/en/*.png; do cp "$f" docs/screenshots/en/; done
           cp shots/errors.txt docs/screenshots/errors.txt || true
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

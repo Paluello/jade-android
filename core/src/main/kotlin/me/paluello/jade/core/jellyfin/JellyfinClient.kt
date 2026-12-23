@@ -11,6 +11,7 @@ import me.paluello.jade.core.http.TransportException
 import me.paluello.jade.core.http.TransportTimeout
 import me.paluello.jade.core.http.buildUrl
 import java.time.Instant
+import me.paluello.jade.core.i18n.tr
 
 /** Client for the Jellyfin HTTP API used by Jade. */
 class JellyfinClient(
@@ -74,7 +75,7 @@ class JellyfinClient(
     /** The user's audio playlists (Jellyfin returns them all at once: there are never many). */
     suspend fun playlists(userId: String): ItemsPage = get("Items", listOf(
         "userId" to userId,
-        "IncludeItemTypes" to "Playlist",
+        "IncludeItemTypes" to tr("Playlist"),
         "MediaTypes" to "Audio",
         "Recursive" to "true",
         "SortBy" to "SortName",

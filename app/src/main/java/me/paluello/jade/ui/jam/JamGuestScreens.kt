@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
+import me.paluello.jade.core.i18n.tr
 import me.paluello.jade.core.jam.JamEdit
 import me.paluello.jade.core.jam.JamRoomState
 import me.paluello.jade.core.jam.JamTrack
@@ -94,7 +95,7 @@ import me.paluello.jade.ui.settings.SetupButton
 /** The small sign that a Jam is on: next to the song in the mini player. */
 @Composable
 fun JamSymbol(size: Dp = 16.dp) {
-    Icon(Icons.Filled.Groups, "Jam attiva", tint = Jade, modifier = Modifier.size(size))
+    Icon(Icons.Filled.Groups, tr("Jam attiva"), tint = Jade, modifier = Modifier.size(size))
 }
 
 /** The same sign at the top of the player. Tap for who is in and the invite. [count]: everyone, host included. */
@@ -106,7 +107,7 @@ fun JamBadge(count: Int, onClick: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Icon(Icons.Filled.Groups, null, tint = Jade, modifier = Modifier.size(18.dp))
-            Text("Jam attiva", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+            Text(tr("Jam attiva"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
             Text("$count", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.6f))
         }
     }
@@ -143,11 +144,11 @@ fun JamMiniPlayer(open: () -> Unit) {
     ) {
         JamArtwork(track?.albumId, Modifier.size(40.dp), 6.dp)
         Column(Modifier.weight(1f)) {
-            Text(track?.name ?: if (state == null) "Mi collego…" else "Niente in riproduzione",
+            Text(track?.name ?: if (state == null) tr("Mi collego…") else tr("Niente in riproduzione"),
                 style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 JamSymbol()
-                Text(track?.artist ?: state?.let { "Con ${it.hostName}" } ?: "Jam", fontSize = 12.sp, color = Secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(track?.artist ?: state?.let { tr("Con %s", it.hostName) } ?: tr("Jam"), fontSize = 12.sp, color = Secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         JamPlayButton(48.dp, 24.dp)
@@ -163,7 +164,7 @@ private fun JamPlayButton(size: Dp, icon: Dp) {
     IconButton(onClick = { guest.togglePlayHere() }, enabled = enabled, modifier = Modifier.size(size)) {
         Icon(
             if (guest.isSounding) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-            if (guest.isSounding) "Pausa su questo telefono" else "Riproduci",
+            if (guest.isSounding) tr("Pausa su questo telefono") else tr("Riproduci"),
             tint = if (enabled) Color.White else Secondary, modifier = Modifier.size(icon),
         )
     }
@@ -188,7 +189,7 @@ fun JamGuestScreen(startsOnQueue: Boolean = false, close: (() -> Unit)?) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 28.dp).padding(bottom = 12.dp)) {
             Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
                 if (close != null) IconButton(onClick = close, modifier = Modifier.align(Alignment.CenterStart)) {
-                    Icon(Icons.Filled.KeyboardArrowDown, "Chiudi", tint = Secondary)
+                    Icon(Icons.Filled.KeyboardArrowDown, tr("Chiudi"), tint = Secondary)
                 }
                 if (state != null) JamBadge(state.guests.size + 1) { showsRoom = true }
             }
@@ -196,15 +197,15 @@ fun JamGuestScreen(startsOnQueue: Boolean = false, close: (() -> Unit)?) {
             when {
                 status is JamGuestModel.Status.Ended -> Centered {
                     Icon(Icons.Filled.PersonOff, null, tint = Secondary, modifier = Modifier.size(48.dp))
-                    Text("Jam finita", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text(tr("Jam finita"), fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     Text(status.reason, color = Secondary, textAlign = TextAlign.Center)
-                    SetupButton("Chiudi") { if (close != null) close() else guest.dismiss() }
+                    SetupButton(tr("Chiudi")) { if (close != null) close() else guest.dismiss() }
                 }
                 state == null -> Centered {
                     CircularProgressIndicator(color = Jade)
                     val host = (status as? JamGuestModel.Status.Connecting)?.hostName
-                    Text("Mi collego a ${host ?: "chi ti ha invitato"}…", color = Secondary, textAlign = TextAlign.Center)
-                    TextButton(onClick = { guest.leave() }) { Text("Annulla", color = Jade) }
+                    Text(tr("Mi collego a %s…", host ?: tr("chi ti ha invitato")), color = Secondary, textAlign = TextAlign.Center)
+                    TextButton(onClick = { guest.leave() }) { Text(tr("Annulla"), color = Jade) }
                 }
                 else -> {
                     if (showsQueue) {
@@ -251,7 +252,7 @@ private fun Centered(content: @Composable () -> Unit) {
 @Composable
 private fun Title(state: JamRoomState, compact: Boolean, modifier: Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp)) {
-        Text(state.current?.name ?: "Niente in riproduzione", color = Color.White, fontWeight = FontWeight.Bold, fontSize = if (compact) 17.sp else 24.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(state.current?.name ?: tr("Niente in riproduzione"), color = Color.White, fontWeight = FontWeight.Bold, fontSize = if (compact) 17.sp else 24.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(state.current?.artist ?: "", color = Color.White.copy(alpha = 0.6f), fontSize = if (compact) 15.sp else 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -259,7 +260,7 @@ private fun Title(state: JamRoomState, compact: Boolean, modifier: Modifier) {
 @Composable
 private fun AddButton(onClick: () -> Unit) {
     IconButton(onClick = onClick, modifier = Modifier.size(44.dp)) {
-        Icon(Icons.Filled.Add, "Aggiungi un brano alla coda", tint = Jade, modifier = Modifier.size(28.dp))
+        Icon(Icons.Filled.Add, tr("Aggiungi un brano alla coda"), tint = Jade, modifier = Modifier.size(28.dp))
     }
 }
 
@@ -291,20 +292,20 @@ private fun BottomBar(state: JamRoomState, showsQueue: Boolean, toggle: () -> Un
     // One quiet line: whose music it is, or why it isn't heard.
     val note = when {
         problem != null -> problem
-        player.isMuted -> "In pausa solo qui"
-        state.current != null && !state.isPlaying -> "${state.hostName} ha messo in pausa"
-        else -> "Con ${state.hostName}"
+        player.isMuted -> tr("In pausa solo qui")
+        state.current != null && !state.isPlaying -> tr("%s ha messo in pausa", state.hostName)
+        else -> tr("Con %s", state.hostName)
     }
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Column(Modifier.padding(horizontal = 52.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(note, fontSize = 12.sp, color = if (problem != null) StatusOrange else Secondary, textAlign = TextAlign.Center)
             IconButton(onClick = { showOutputSwitcher(context) }, modifier = Modifier.size(44.dp)) {
-                Icon(Icons.Filled.SpeakerGroup, "Scegli dove ascoltare", tint = Color.White)
+                Icon(Icons.Filled.SpeakerGroup, tr("Scegli dove ascoltare"), tint = Color.White)
             }
         }
         Row(Modifier.fillMaxWidth()) {
             Spacer(Modifier.weight(1f))
-            ModeButton(showsQueue, Icons.AutoMirrored.Filled.FormatListBulleted, "In coda", toggle)
+            ModeButton(showsQueue, Icons.AutoMirrored.Filled.FormatListBulleted, tr("In coda"), toggle)
         }
     }
 }
@@ -316,12 +317,12 @@ private fun JamQueue(state: JamRoomState, onAdd: () -> Unit) {
     val upcoming = state.upcoming
     LazyColumn(Modifier.fillMaxSize()) {
         item {
-            Text("Prossimi brani", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(vertical = 8.dp))
+            Text(tr("Prossimi brani"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(vertical = 8.dp))
         }
         if (upcoming.isEmpty()) item {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                EmptyState("Nient'altro in coda", Icons.AutoMirrored.Filled.FormatListBulleted, "Aggiungi un brano dalla musica di ${state.hostName}.")
-                TextButton(onClick = onAdd) { Text("Aggiungi un brano", color = Jade) }
+                EmptyState(tr("Nient'altro in coda"), Icons.AutoMirrored.Filled.FormatListBulleted, tr("Aggiungi un brano dalla musica di %s.", state.hostName))
+                TextButton(onClick = onAdd) { Text(tr("Aggiungi un brano"), color = Jade) }
             }
         }
         itemsIndexed(upcoming, key = { i, t -> "${base + i}-${t.id}" }) { offset, track ->
@@ -339,14 +340,14 @@ private fun UpcomingRow(track: JamTrack, addedBy: String?, offset: Int, count: I
         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             JamTrackRow(track, Modifier.weight(1f), addedBy)
             Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Altro", tint = Secondary) }
+                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, tr("Altro"), tint = Secondary) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     if (offset > 0) {
-                        MenuItem("Suona dopo questo") { menu = false; guest.send(JamEdit.Move(offset, 0, track.id)) }
-                        MenuItem("Sposta su") { menu = false; guest.send(JamEdit.Move(offset, offset - 1, track.id)) }
+                        MenuItem(tr("Suona dopo questo")) { menu = false; guest.send(JamEdit.Move(offset, 0, track.id)) }
+                        MenuItem(tr("Sposta su")) { menu = false; guest.send(JamEdit.Move(offset, offset - 1, track.id)) }
                     }
-                    if (offset < count - 1) MenuItem("Sposta giù") { menu = false; guest.send(JamEdit.Move(offset, offset + 2, track.id)) }
-                    MenuItem("Togli dalla coda", destructive = true) { menu = false; guest.send(JamEdit.Remove(position, track.id)) }
+                    if (offset < count - 1) MenuItem(tr("Sposta giù")) { menu = false; guest.send(JamEdit.Move(offset, offset + 2, track.id)) }
+                    MenuItem(tr("Togli dalla coda"), destructive = true) { menu = false; guest.send(JamEdit.Remove(position, track.id)) }
                 }
             }
         }
@@ -360,7 +361,7 @@ internal fun JamTrackRow(track: JamTrack, modifier: Modifier = Modifier, addedBy
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(track.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
             track.artist?.let { Text(it, fontSize = 13.sp, color = Secondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            addedBy?.let { Text("Aggiunto da $it", fontSize = 12.sp, color = Jade, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            addedBy?.let { Text(tr("Aggiunto da %s", it), fontSize = 12.sp, color = Jade, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     }
 }
@@ -372,18 +373,18 @@ private fun JamRoomSheet(state: JamRoomState, onDismiss: () -> Unit) {
     val guest = model.jamGuest
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Color(0xFF1C1C1E)) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
-            Text("In ascolto", fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 6.dp))
-            PersonRow("${state.hostName} (ospita)", Icons.Filled.Home)
+            Text(tr("In ascolto"), fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 6.dp))
+            PersonRow(tr("%s (ospita)", state.hostName), Icons.Filled.Home)
             state.guests.forEach { person ->
-                PersonRow(if (person.id == guest.myId) "${person.name} (tu)" else person.name, Icons.Filled.Person)
+                PersonRow(if (person.id == guest.myId) tr("%s (tu)", person.name) else person.name, Icons.Filled.Person)
             }
             Text(
-                "Play, pausa e salti per tutti li decide ${state.hostName}. Tu puoi cambiare la coda, e mettere in pausa solo qui.",
+                tr("Play, pausa e salti per tutti li decide %s. Tu puoi cambiare la coda, e mettere in pausa solo qui.", state.hostName),
                 fontSize = 13.sp, color = Secondary, modifier = Modifier.padding(vertical = 10.dp),
             )
-            guest.linkInfo?.let { Text("Collegamento: $it", fontSize = 13.sp, color = Secondary) }
+            guest.linkInfo?.let { Text(tr("Collegamento: %s", it), fontSize = 13.sp, color = Secondary) }
             TextButton(onClick = { onDismiss(); guest.leave() }, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp)) {
-                Text("Esci dalla Jam", color = Danger)
+                Text(tr("Esci dalla Jam"), color = Danger)
             }
         }
     }

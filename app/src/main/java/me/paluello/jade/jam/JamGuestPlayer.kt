@@ -33,6 +33,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import me.paluello.jade.JadeApp
 import me.paluello.jade.MainActivity
+import me.paluello.jade.core.i18n.tr
 import me.paluello.jade.core.jam.JamOpening
 import me.paluello.jade.core.jam.JamRoomState
 import me.paluello.jade.core.jam.JamStreamRequest
@@ -76,7 +77,7 @@ class JamGuestPlayer(private val context: Context) {
         override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
         override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_READY) problem = null }
         override fun onPlayerError(error: PlaybackException) {
-            problem = "Il lettore non riesce a leggere il brano: ${error.cause?.message ?: error.errorCodeName}"
+            problem = tr("Il lettore non riesce a leggere il brano: %s", error.cause?.message ?: error.errorCodeName)
             loadedTrackId = null
         }
     }
@@ -222,8 +223,8 @@ private class JamDataSource(
     override fun open(dataSpec: DataSpec): Long {
         uri = dataSpec.uri
         transferInitializing(dataSpec)
-        val trackId = dataSpec.uri.lastPathSegment ?: throw IOException("brano sconosciuto")
-        val connection = connection() ?: throw IOException("non sei più nella stanza")
+        val trackId = dataSpec.uri.lastPathSegment ?: throw IOException(tr("brano sconosciuto"))
+        val connection = connection() ?: throw IOException(tr("non sei più nella stanza"))
         val length = if (dataSpec.length == C.LENGTH_UNSET.toLong()) null else dataSpec.length
         val (channel, response) = runBlocking {
             withTimeoutOrNull(20_000) {
@@ -231,11 +232,11 @@ private class JamDataSource(
                 channel.write(JamOpening.Media(JamStreamRequest(JamStreamRequest.Kind.AUDIO, trackId, dataSpec.position, length)))
                 channel to channel.nextResponse()
             }
-        } ?: throw IOException("chi ospita non risponde").also { onProblem("Chi ospita non risponde: il brano non arriva.") }
+        } ?: throw IOException(tr("chi ospita non risponde")).also { onProblem(tr("Chi ospita non risponde: il brano non arriva.")) }
         this.channel = channel
         if (response == null || !response.ok || response.totalLength <= 0) {
             val reason = response?.message?.let { ": $it" } ?: "."
-            onProblem("Chi ospita non riesce a mandare il brano$reason")
+            onProblem(tr("Chi ospita non riesce a mandare il brano%s", reason))
             throw IOException("refused$reason")
         }
         val available = (response.totalLength - dataSpec.position).coerceAtLeast(0)
@@ -253,7 +254,7 @@ private class JamDataSource(
             val next = try {
                 runBlocking { channel?.nextRaw() }
             } catch (e: Exception) {
-                onProblem("Il brano si è interrotto: ${e.message ?: e.javaClass.simpleName}")
+                onProblem(tr("Il brano si è interrotto: %s", e.message ?: e.javaClass.simpleName))
                 throw IOException(e)
             } ?: return C.RESULT_END_OF_INPUT
             pending = next; pendingOffset = 0

@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import me.paluello.jade.AppModel.ConnectionState
 import me.paluello.jade.BuildConfig
+import me.paluello.jade.core.i18n.tr
 import me.paluello.jade.core.logic.Format
 import me.paluello.jade.ui.Jade
 import me.paluello.jade.ui.LocalNavigator
@@ -81,7 +82,7 @@ fun SettingsScreen() {
     var needed by remember { mutableStateOf<JadeServerFeature?>(null) }
     LaunchedEffect(Unit) { if (server.isConnected) server.refreshHealth() }
 
-    Page("Impostazioni") { padding ->
+    Page(tr("Impostazioni")) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             model.session?.let { session ->
                 SettingsGroup {
@@ -90,7 +91,7 @@ fun SettingsScreen() {
                         UserAvatar(session.userName, 52.dp)
                         Column(Modifier.weight(1f)) {
                             Text(session.userName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            Text("Jellyfin · account e uscita", style = MaterialTheme.typography.bodySmall, color = Secondary)
+                            Text(tr("Jellyfin · account e uscita"), style = MaterialTheme.typography.bodySmall, color = Secondary)
                         }
                         Chevron()
                     }
@@ -104,26 +105,26 @@ fun SettingsScreen() {
                 }
             }
             SettingsGroup {
-                SettingsRow("Libreria", Icons.Filled.MusicNote, Blue, value = if (model.isSyncing) "Si aggiorna…" else null) { navigator.push(Route.SettingsLibrary) }
-                SettingsRow("Download", Icons.Filled.ArrowDownward, Green,
+                SettingsRow(tr("Libreria"), Icons.Filled.MusicNote, Blue, value = if (model.isSyncing) tr("Si aggiorna…") else null) { navigator.push(Route.SettingsLibrary) }
+                SettingsRow(tr("Download"), Icons.Filled.ArrowDownward, Green,
                     value = model.downloads.downloadedBytes.takeIf { it > 0 }?.let { Format.bytes(it) }) { navigator.push(Route.SettingsDownloads) }
             }
             SettingsGroup("Jade-Server") {
                 val link = server.link
                 if (link != null) {
                     SettingsRow("Jade-Server", Icons.Filled.Storage, Jade, iconColor = Color.Black, value = server.health?.version) { navigator.push(Route.SettingsJadeServer) }
-                    SettingsRow("Suggerimenti", Icons.Filled.AutoAwesome, Purple) { navigator.push(Route.Suggestions) }
-                    if (link.user.isAdmin) SettingsRow("Controllo libreria", Icons.Filled.Verified, Orange) { navigator.push(Route.Checkup) }
+                    SettingsRow(tr("Suggerimenti"), Icons.Filled.AutoAwesome, Purple) { navigator.push(Route.Suggestions) }
+                    if (link.user.isAdmin) SettingsRow(tr("Controllo libreria"), Icons.Filled.Verified, Orange) { navigator.push(Route.Checkup) }
                 } else {
-                    SettingsRow("Collega Jade-Server", Icons.Filled.Link, Jade, iconColor = Color.Black,
-                        subtitle = "Fuori casa, suggerimenti, richieste", titleColor = Jade, chevron = false) { model.openServerSetup() }
-                    LockedRow("Suggerimenti", Icons.Filled.AutoAwesome) { needed = JadeServerFeature.SUGGESTIONS }
-                    LockedRow("Controllo libreria", Icons.Filled.Verified) { needed = JadeServerFeature.CHECKUP }
+                    SettingsRow(tr("Collega Jade-Server"), Icons.Filled.Link, Jade, iconColor = Color.Black,
+                        subtitle = tr("Fuori casa, suggerimenti, richieste"), titleColor = Jade, chevron = false) { model.openServerSetup() }
+                    LockedRow(tr("Suggerimenti"), Icons.Filled.AutoAwesome) { needed = JadeServerFeature.SUGGESTIONS }
+                    LockedRow(tr("Controllo libreria"), Icons.Filled.Verified) { needed = JadeServerFeature.CHECKUP }
                 }
             }
             SettingsGroup {
-                SettingsRow("Ascolta insieme", Icons.Filled.Groups, Pink, ) { navigator.push(Route.SettingsJam) }
-                SettingsRow("Aspetto e informazioni", Icons.Filled.Palette, Indigo, value = BuildConfig.VERSION_NAME) { navigator.push(Route.SettingsAppearance) }
+                SettingsRow(tr("Ascolta insieme"), Icons.Filled.Groups, Pink, ) { navigator.push(Route.SettingsJam) }
+                SettingsRow(tr("Aspetto e informazioni"), Icons.Filled.Palette, Indigo, value = BuildConfig.VERSION_NAME) { navigator.push(Route.SettingsAppearance) }
             }
         }
     }
@@ -184,7 +185,7 @@ private fun LockedRow(title: String, icon: ImageVector, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         SettingsIcon(icon, Color(0xFF3A3A3C), Secondary)
         Text(title, color = Secondary, modifier = Modifier.weight(1f))
-        Icon(Icons.Filled.Lock, "Serve Jade-Server", tint = Secondary, modifier = Modifier.size(16.dp))
+        Icon(Icons.Filled.Lock, tr("Serve Jade-Server"), tint = Secondary, modifier = Modifier.size(16.dp))
     }
 }
 
@@ -201,13 +202,13 @@ fun UserAvatar(name: String, size: Dp) {
 
 val ConnectionState.title: String
     get() = when (this) {
-        ConnectionState.Home -> "A casa"
-        is ConnectionState.AwayDirect -> "Fuori casa"
-        is ConnectionState.AwayRelay -> "Fuori casa, tramite relay"
-        ConnectionState.Connecting -> "Mi collego…"
-        ConnectionState.HomeUnreachable -> "Casa non risponde"
-        ConnectionState.Offline -> "Offline"
-        ConnectionState.HomeOnly -> "Solo a casa"
+        ConnectionState.Home -> tr("A casa")
+        is ConnectionState.AwayDirect -> tr("Fuori casa")
+        is ConnectionState.AwayRelay -> tr("Fuori casa, tramite relay")
+        ConnectionState.Connecting -> tr("Mi collego…")
+        ConnectionState.HomeUnreachable -> tr("Casa non risponde")
+        ConnectionState.Offline -> tr("Offline")
+        ConnectionState.HomeOnly -> tr("Solo a casa")
     }
 
 val ConnectionState.color: Color
@@ -232,13 +233,13 @@ val ConnectionState.icon: ImageVector
 /** The second line under the state, in words. */
 val connectionDetail: String
     get() = when (val state = model.connection) {
-        ConnectionState.Home -> model.bridge.path?.let { "Tutto diretto · Jade-Server ${it.rttMs} ms" } ?: "Sulla rete di casa, tutto diretto"
-        is ConnectionState.AwayDirect -> "Tramite Jade-Server · diretto, ${state.ms} ms"
-        is ConnectionState.AwayRelay -> "Tramite Jade-Server · relay, ${state.ms} ms"
-        ConnectionState.Connecting -> "Cerco Jellyfin, poi Jade-Server"
-        ConnectionState.HomeUnreachable -> "Jade-Server spento o senza rete: suonano i brani scaricati"
-        ConnectionState.Offline -> if (model.hasNetwork) "Jellyfin non risponde: suonano i brani scaricati" else "Nessuna rete: suonano i brani scaricati"
-        ConnectionState.HomeOnly -> "Jellyfin diretto · nessun Jade-Server"
+        ConnectionState.Home -> model.bridge.path?.let { tr("Tutto diretto · Jade-Server %s ms", it.rttMs) } ?: tr("Sulla rete di casa, tutto diretto")
+        is ConnectionState.AwayDirect -> tr("Tramite Jade-Server · diretto, %s ms", state.ms)
+        is ConnectionState.AwayRelay -> tr("Tramite Jade-Server · relay, %s ms", state.ms)
+        ConnectionState.Connecting -> tr("Cerco Jellyfin, poi Jade-Server")
+        ConnectionState.HomeUnreachable -> tr("Jade-Server spento o senza rete: suonano i brani scaricati")
+        ConnectionState.Offline -> if (model.hasNetwork) tr("Jellyfin non risponde: suonano i brani scaricati") else tr("Nessuna rete: suonano i brani scaricati")
+        ConnectionState.HomeOnly -> tr("Jellyfin diretto · nessun Jade-Server")
     }
 
 /** The state of the connection: an icon, a coloured dot, the state and a line of detail. */

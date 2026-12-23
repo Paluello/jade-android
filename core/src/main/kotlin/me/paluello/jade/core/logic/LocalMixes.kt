@@ -4,6 +4,7 @@ import java.time.DayOfWeek
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
+import me.paluello.jade.core.i18n.tr
 
 /**
  * A mix Jade makes by itself from the plays on the device and the library, for Home without Jade-Server
@@ -50,22 +51,22 @@ object MixCalendar {
 
     fun dayPart(at: Instant, zone: ZoneId): DayPart = dayPart(at.atZone(zone).hour)
 
-    private val weekdays = mapOf(
-        DayOfWeek.MONDAY to "Lunedì", DayOfWeek.TUESDAY to "Martedì", DayOfWeek.WEDNESDAY to "Mercoledì",
-        DayOfWeek.THURSDAY to "Giovedì", DayOfWeek.FRIDAY to "Venerdì", DayOfWeek.SATURDAY to "Sabato", DayOfWeek.SUNDAY to "Domenica",
+    private val weekdays get() = mapOf(
+        DayOfWeek.MONDAY to tr("Lunedì"), DayOfWeek.TUESDAY to tr("Martedì"), DayOfWeek.WEDNESDAY to tr("Mercoledì"),
+        DayOfWeek.THURSDAY to tr("Giovedì"), DayOfWeek.FRIDAY to tr("Venerdì"), DayOfWeek.SATURDAY to tr("Sabato"), DayOfWeek.SUNDAY to tr("Domenica"),
     )
 
     /** "Lunedì sera", "Sabato mattina"… After midnight it is still the evening's day ("Venerdì notte"). */
     fun title(at: Instant, zone: ZoneId): String {
         val local = at.atZone(zone)
         val day = if (local.hour < 5) local.minusDays(1) else local
-        val part = when (dayPart(local.hour)) {
-            DayPart.MORNING -> "mattina"
-            DayPart.AFTERNOON -> "pomeriggio"
-            DayPart.EVENING -> "sera"
-            DayPart.NIGHT -> "notte"
+        val name = weekdays.getValue(day.dayOfWeek)
+        return when (dayPart(local.hour)) {
+            DayPart.MORNING -> tr("%s mattina", name)
+            DayPart.AFTERNOON -> tr("%s pomeriggio", name)
+            DayPart.EVENING -> tr("%s sera", name)
+            DayPart.NIGHT -> tr("%s notte", name)
         }
-        return "${weekdays.getValue(day.dayOfWeek)} $part"
     }
 
     /** The same number all day long (from 5 in the morning), different the next day: seeds the shuffles. */
@@ -138,51 +139,51 @@ object LocalMixes {
         // Today's: what you play at this time of day, then your most played and liked ones, shuffled for today.
         val shuffledLiked = liked.distinctBy(id).sortedBy(id).shuffled(random)
         val partName = when (part) {
-            MixCalendar.DayPart.MORNING -> "la mattina"
-            MixCalendar.DayPart.AFTERNOON -> "il pomeriggio"
-            MixCalendar.DayPart.EVENING -> "la sera"
-            MixCalendar.DayPart.NIGHT -> "di notte"
+            MixCalendar.DayPart.MORNING -> tr("la mattina")
+            MixCalendar.DayPart.AFTERNOON -> tr("il pomeriggio")
+            MixCalendar.DayPart.EVENING -> tr("la sera")
+            MixCalendar.DayPart.NIGHT -> tr("di notte")
         }
         val daily = mutableListOf<LocalMix.Song<T>>()
         val used = mutableSetOf<String>()
         val usual = atThisTime.keys.sortedWith(compareByDescending<String> { atThisTime.getValue(it) }.thenBy { it }).take(size / 2)
         for (trackId in usual) {
             val track = byId[trackId] ?: continue
-            if (used.add(trackId)) daily += LocalMix.Song(track, "Lo ascolti spesso $partName")
+            if (used.add(trackId)) daily += LocalMix.Song(track, tr("Lo ascolti spesso %s", partName))
         }
-        for (track in shuffledLiked.take(size / 3)) if (used.add(id(track))) daily += LocalMix.Song(track, "Tra i tuoi brani piaciuti")
+        for (track in shuffledLiked.take(size / 3)) if (used.add(id(track))) daily += LocalMix.Song(track, tr("Tra i tuoi brani piaciuti"))
         for (track in top.take(size * 2).shuffled(random)) {
             if (daily.size >= size) break
-            if (used.add(id(track))) daily += LocalMix.Song(track, "Uno dei tuoi più ascoltati")
+            if (used.add(id(track))) daily += LocalMix.Song(track, tr("Uno dei tuoi più ascoltati"))
         }
         if (daily.size >= 8) {
-            mixes += LocalMix(LocalMix.Kind.DAILY, MixCalendar.title(now, zone), "Il tuo mix di oggi",
-                "Quello che ascolti di solito $partName, con i tuoi preferiti intorno. Cambia ogni giorno.", daily.shuffled(random))
+            mixes += LocalMix(LocalMix.Kind.DAILY, MixCalendar.title(now, zone), tr("Il tuo mix di oggi"),
+                tr("Quello che ascolti di solito %s, con i tuoi preferiti intorno. Cambia ogni giorno.", partName), daily.shuffled(random))
         }
 
         val topSongs = top.take(size).map { LocalMix.Song(it, null) }
         if (topSongs.size >= 8) {
-            mixes += LocalMix(LocalMix.Kind.TOP, "I più ascoltati", "I brani che senti di più",
-                "I tuoi brani più ascoltati, dal primo in giù.", topSongs)
+            mixes += LocalMix(LocalMix.Kind.TOP, tr("I più ascoltati"), tr("I brani che senti di più"),
+                tr("I tuoi brani più ascoltati, dal primo in giù."), topSongs)
         }
 
         // Riscopri: played at least 3 times, never in the last 60 days.
         val cutoff = now.minusSeconds(60 * DAY)
         val forgotten = top.filter { score(it) >= 3 && (lastPlayed[id(it)]?.let { last -> last < cutoff } ?: true) }
         val rediscover = forgotten.take(size * 2).shuffled(random).take(size).map { track ->
-            val last = lastPlayed[id(track)] ?: return@map LocalMix.Song(track, "Non lo ascolti da un po'")
+            val last = lastPlayed[id(track)] ?: return@map LocalMix.Song(track, tr("Non lo ascolti da un po'"))
             val months = maxOf(2, (Duration.between(last, now).seconds / (30 * DAY)).toInt())
-            LocalMix.Song(track, if (months >= 12) "Non lo ascolti da più di un anno" else "Non lo ascolti da $months mesi")
+            LocalMix.Song(track, if (months >= 12) tr("Non lo ascolti da più di un anno") else tr("Non lo ascolti da %s mesi", months))
         }
         if (rediscover.size >= 8) {
-            mixes += LocalMix(LocalMix.Kind.REDISCOVER, "Riscopri", "Li amavi, non li senti da un po'",
-                "Brani che hai ascoltato tanto e poi lasciato lì.", rediscover)
+            mixes += LocalMix(LocalMix.Kind.REDISCOVER, tr("Riscopri"), tr("Li amavi, non li senti da un po'"),
+                tr("Brani che hai ascoltato tanto e poi lasciato lì."), rediscover)
         }
 
         val likedSongs = shuffledLiked.take(size).map { LocalMix.Song(it, null) }
         if (likedSongs.size >= 8) {
-            mixes += LocalMix(LocalMix.Kind.LIKED, "Piaciuti", "Un giro diverso ogni giorno",
-                "I tuoi brani piaciuti, mescolati in modo diverso ogni giorno.", likedSongs)
+            mixes += LocalMix(LocalMix.Kind.LIKED, tr("Piaciuti"), tr("Un giro diverso ogni giorno"),
+                tr("I tuoi brani piaciuti, mescolati in modo diverso ogni giorno."), likedSongs)
         }
         return mixes
     }
