@@ -9,13 +9,17 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.serializer
 import me.paluello.jade.core.http.HttpRequest
+import me.paluello.jade.core.http.HttpResponse
 import me.paluello.jade.core.http.HttpTransport
 import me.paluello.jade.core.http.buildUrl
 import me.paluello.jade.core.i18n.AppLanguage
 import me.paluello.jade.core.i18n.tr
 import me.paluello.jade.core.jellyfin.JellyfinError
 import me.paluello.jade.core.jellyfin.ServerAddress
+import java.net.ConnectException
+import java.net.NoRouteToHostException
 import java.net.URI
+import java.net.UnknownHostException
 import java.time.Instant
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
@@ -24,6 +28,8 @@ sealed class JadeServerError(message: String) : Exception(message) {
     object InvalidAddress : JadeServerError("invalid address")
     /** Nothing answers at that address. */
     object Unreachable : JadeServerError("unreachable")
+    /** The same, for a server paired through iroh: it has no address to check and any network will do. */
+    object PairedUnreachable : JadeServerError("paired server unreachable")
     /** Something answers, but it is not a Jade-Server. */
     object NotJadeServer : JadeServerError("not jade-server")
     /** The saved access is no longer valid: connect again. */
@@ -38,6 +44,7 @@ sealed class JadeServerError(message: String) : Exception(message) {
         get() = when (this) {
             InvalidAddress -> tr("L'indirizzo non è valido.")
             Unreachable -> tr("Non trovo Jade-Server a quell'indirizzo. Controlla che sia acceso e che il telefono sia nella stessa rete.")
+            PairedUnreachable -> tr("Non riesco a collegarmi a Jade-Server. Controlla che sia acceso e che il telefono abbia internet, poi riprova.")
             NotJadeServer -> tr("A quell'indirizzo risponde qualcosa, ma non è Jade-Server.")
             Unauthorized -> tr("Jade-Server non riconosce il tuo accesso a Jellyfin. Esci e rientra in Jade, poi riprova.")
             is Api -> apiText(code) ?: apiMessage
@@ -81,6 +88,11 @@ class JadeServerClient(
     val token: String? = null,
     private val transport: HttpTransport,
     private val timeoutSeconds: Long = 45,
+    /**
+     * Called when nothing answers at [baseUrl]: puts the way to the server back in order and returns the
+     * address to try once more (a new one if it changed), or null when there is no way.
+     */
+    private val recover: (suspend () -> String?)? = null,
 ) {
     constructor(link: JadeServerLink, transport: HttpTransport) : this(link.baseUrl, link.token, transport)
 
@@ -99,7 +111,14 @@ class JadeServerClient(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            throw JadeServerError.Unreachable
+            val url = (if (canRepeat(request, e)) recover?.invoke() else null) ?: throw JadeServerError.Unreachable
+            try {
+                transport.send(moved(request, url))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                throw JadeServerError.Unreachable
+            }
         }
         if (response.status in 200..299) return response.body
         val body = runCatching { serverJson.decodeFromString(ApiErrorBody.serializer(), response.text) }.getOrNull()
@@ -134,6 +153,38 @@ class JadeServerClient(
         }
         if (health.name != "Jade-Server") throw JadeServerError.NotJadeServer
         return health
+    }
+
+    private fun challenge(): Pair<String, HttpRequest> {
+        val nonce = IdentityProof.nonce()
+        return nonce to request("GET", "identity", listOf("nonce" to nonce))
+    }
+
+    /** Whether anything answers, without waiting for the services behind the server (as [health] does). */
+    suspend fun isAnswering(): Boolean = answerTo(challenge().second) != null
+
+    /** Asks the server to prove it is the one paired with this phone. Use it on a client without a token. */
+    suspend fun identity(key: String): ServerIdentity {
+        val (nonce, request) = challenge()
+        val response = answerTo(request) ?: return ServerIdentity.UNREACHABLE
+        if (response.status == 200) {
+            val reply = runCatching { serverJson.decodeFromString(IdentityReply.serializer(), response.text) }.getOrNull()
+            return if (reply?.proof == IdentityProof.proof(nonce, key)) ServerIdentity.PROVEN else ServerIdentity.OTHER
+        }
+        return try {
+            health()
+            ServerIdentity.UNPROVEN
+        } catch (_: JadeServerError) {
+            ServerIdentity.OTHER
+        }
+    }
+
+    private suspend fun answerTo(request: HttpRequest): HttpResponse? = try {
+        transport.send(request)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
     }
 
     /** Signs in with the Jellyfin session the app already has: no password to type. */
@@ -295,6 +346,21 @@ class JadeServerClient(
 
     companion object {
         const val DEFAULT_PORT = 8484
+
+        /**
+         * A read can always be asked again. Anything else only if it never left the phone, so that an
+         * album is not requested twice when just the answer was lost.
+         */
+        internal fun canRepeat(request: HttpRequest, error: Throwable): Boolean =
+            request.method == "GET" || generateSequence(error) { it.cause }.take(5).any {
+                it is ConnectException || it is UnknownHostException || it is NoRouteToHostException
+            }
+
+        /** The same request at another address of the same server. */
+        internal fun moved(request: HttpRequest, base: String): HttpRequest {
+            val path = request.url.indexOf("/api/v1/")
+            return if (path < 0) request else request.copy(url = base.trimEnd('/') + request.url.substring(path))
+        }
 
         internal fun mixQuery(language: String, zone: ZoneId): List<Pair<String, String>> {
             val offset = zone.rules.getOffset(Instant.now()).totalSeconds / 60

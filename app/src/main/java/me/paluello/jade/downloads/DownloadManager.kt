@@ -54,6 +54,9 @@ class DownloadManager(private val context: Context) {
             return ((batchDone + progress.values.sum()) / (batchDone + active)).coerceAtMost(1.0)
         }
 
+    /** Songs were asked for: their covers must be on the device too. */
+    var onDownload: () -> Unit = {}
+
     internal var library: Library? = null
         private set
     /** Where to download from right now; null when Jellyfin can't be reached any way: the queue waits. */
@@ -119,6 +122,7 @@ class DownloadManager(private val context: Context) {
         val ids = tracks.map { it.id }
         scope.launch {
             runCatching { library.enqueueDownloads(ids) }
+            onDownload()
             kick()
         }
     }

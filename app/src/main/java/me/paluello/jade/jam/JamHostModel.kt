@@ -15,6 +15,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.paluello.jade.AppModel
+import me.paluello.jade.core.covers.CoverRef
 import me.paluello.jade.core.http.OkHttpTransport
 import me.paluello.jade.core.i18n.tr
 import me.paluello.jade.core.jam.Jam
@@ -316,18 +317,12 @@ class JamHostModel(private val app: AppModel, private val scope: CoroutineScope)
     }
 
     private suspend fun sendCover(albumId: String, channel: JamChannel) {
-        val session = app.session
         val album = app.library?.dao?.album(albumId)
-        if (session == null || album == null) {
+        if (album == null) {
             runCatching { channel.write(JamStreamResponse(ok = false, message = tr("Copertina non trovata"))) }
             return
         }
-        val url = JellyfinUrls.image(session, album.id, album.imageTag, 600)
-        val data = withContext(Dispatchers.IO) {
-            runCatching {
-                OkHttpTransport.sharedClient.newCall(Request.Builder().url(url).build()).execute().use { if (it.isSuccessful) it.body?.bytes() else null }
-            }.getOrNull()
-        }
+        val data = app.covers.jpeg(CoverRef(album.id, album.imageTag), 600)
         if (data == null) {
             runCatching { channel.write(JamStreamResponse(ok = false, message = tr("Copertina non disponibile"))) }
             return

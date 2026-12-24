@@ -13,6 +13,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import me.paluello.jade.core.http.OkHttpTransport
@@ -34,6 +35,8 @@ import me.paluello.jade.jam.JamGuestModel
 import me.paluello.jade.jam.JamHostModel
 import me.paluello.jade.core.server.PlayUpload
 import me.paluello.jade.core.server.SuggestionList
+import me.paluello.jade.core.covers.CoverRef
+import me.paluello.jade.covers.CoverLibrary
 import me.paluello.jade.data.Album
 import me.paluello.jade.data.Artist
 import me.paluello.jade.data.Library
@@ -82,6 +85,8 @@ class AppModel(private val context: Context) {
         private set
     var hasNetwork by mutableStateOf(true)
         private set
+    /** On mobile data or a hotspot: covers nobody is looking at wait for Wi-Fi. */
+    private var networkIsMetered = true
     private var serverUnreachable by mutableStateOf(false)
     /** No network or the server can't be reached: the app shows what is on the device. */
     val isOffline: Boolean get() = !hasNetwork || serverUnreachable
@@ -129,6 +134,8 @@ class AppModel(private val context: Context) {
 
     val player = PlayerModel(context, settings)
     val downloads = DownloadManager(context)
+    /** Covers and artist photos, kept on the device. */
+    val covers = CoverLibrary(context, scope, session = { if (isOffline) null else session }, mayFill = { !networkIsMetered })
     /** The optional Jade-Server (album requests). The app works the same without it. */
     val jadeServer = JadeServerModel(secrets, transport) { session }
     /** "Fuori casa": Jellyfin through Jade-Server's iroh bridge when home does not answer. */
@@ -176,6 +183,10 @@ class AppModel(private val context: Context) {
         runCatching { computer.iroh.IrohAndroid.installAndroidContext(context.applicationContext) }
         watchNetwork()
         jadeServer.start(demo)
+        jadeServer.reopenBridge = { reopenBridge() }
+        player.coverOnDevice = { covers.closest(CoverRef(it.id, it.imageTag), COVER_PIXELS) }
+        player.cover = { covers.best(CoverRef(it.id, it.imageTag), COVER_PIXELS) }
+        downloads.onDownload = { keepDownloadedCovers() }
         player.onPlayFinished = { reportPlays() }
         player.onNeedSuggestions = { refillSmartShuffle() }
         player.isBlocked = { jamGuest.isActive }
@@ -275,6 +286,15 @@ class AppModel(private val context: Context) {
                 }
             }
 
+            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+                val metered = !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+                scope.launch {
+                    val leftMetered = networkIsMetered && !metered
+                    networkIsMetered = metered
+                    if (leftMetered) fillCovers()
+                }
+            }
+
             override fun onLost(network: Network) {
                 scope.launch { hasNetwork = manager.activeNetwork != null && manager.activeNetwork != network }
             }
@@ -325,7 +345,7 @@ class AppModel(private val context: Context) {
         routeJob?.cancel(); routeJob = null
         retryJob?.cancel(); retryJob = null
         jellyfinViaBridge = false
-        scope.launch { bridge.close() }
+        bridge.close()
         session = null
         homeSession = null
         serverUnreachable = false
@@ -334,6 +354,7 @@ class AppModel(private val context: Context) {
         phase = Phase.SignedOut
         scope.launch {
             downloads.reset()
+            covers.reset()
             running?.join()
             lyricsCount = 0
             // If this fails, `claim` at the next sign-in still erases what is left.
@@ -364,10 +385,18 @@ class AppModel(private val context: Context) {
 
     val avatarUrl: String? get() = session?.let { JellyfinUrls.userImage(it, 200) }
 
-    fun coverUrl(itemId: String?, tag: String?, size: Int): String? {
-        val s = session ?: return null
-        if (itemId == null || isDemo) return null
-        return JellyfinUrls.image(s, itemId, tag, size)
+    /** Brings the missing covers onto the device, on Wi-Fi. [synced]: right after the library was read. */
+    private fun fillCovers(synced: Boolean = false) {
+        val library = library ?: return
+        if (isDemo || isOffline) return
+        covers.fill(library, synced)
+    }
+
+    /** The covers of the downloaded albums, with the same Wi-Fi rule as the songs. */
+    private fun keepDownloadedCovers() {
+        val library = library ?: return
+        if (isDemo) return
+        covers.keepDownloaded(library, allowed = { !downloads.wifiOnly || !networkIsMetered })
     }
 
     // endregion
@@ -605,6 +634,7 @@ class AppModel(private val context: Context) {
                 // Playlists after the library, so their songs are already there.
                 runCatching { PlaylistSync(library, client, s.userId).run() }
                 indexLyricsInBackground(library, client)
+                fillCovers(synced = true)
             } catch (e: JellyfinError.ServerUnreachable) {
                 serverUnreachable = true
                 // Home does not answer: maybe we're away, and Jade-Server's bridge can take us there.
@@ -615,6 +645,7 @@ class AppModel(private val context: Context) {
                 throw e
             } catch (e: Exception) {
                 // `TimedOut` lands here too: the server is there, just slow. The local library stays as it is.
+                fillCovers()
             } finally {
                 isSyncing = false
                 syncProgress = null
@@ -773,20 +804,76 @@ class AppModel(private val context: Context) {
         }
     }
 
+    /**
+     * The way to Jade-Server. Directly first: on the home network, or through a VPN such as Tailscale, it needs
+     * nothing else to work. The iroh bridge opens at the same time, for when nothing answers directly and for
+     * Jellyfin. Returns as soon as there is a way; the bridge may still be opening (`bridge.settled()`).
+     */
+    private suspend fun routeJadeServer(info: BridgeInfo, home: JellyfinSession, serverHome: String): String? {
+        // The direct way was found, or nobody is waiting for the answer any more.
+        var decided = false
+        val throughBridge = scope.async {
+            val opened = bridge.open(info, home.baseUrl, serverHome)
+            val url = bridge.serverUrl
+            if (!opened || url == null || jadeServer.bridgeInfo != info) return@async null
+            // Ready before the direct way has answered: used meanwhile, so nobody waits away from home.
+            if (!decided) jadeServer.useBridge(url)
+            url
+        }
+        val direct = try {
+            jadeServer.findDirect(info, serverHome, home.baseUrl.takeIf { !home.homeIsUnknown })
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            decided = true
+            throw e
+        }
+        if (jadeServer.bridgeInfo != info) return null
+        if (direct != null && direct.proven) {
+            decided = true
+            jadeServer.useBridge(direct.url, direct = true)
+            return direct.url
+        }
+        throughBridge.await()?.let { return it }
+        if (jadeServer.bridgeInfo != info) return null
+        // A server before 1.8.4 can't prove who it is: only if there is no other way.
+        jadeServer.useBridge(direct?.url, direct = true)
+        return direct?.url
+    }
+
+    /**
+     * A call to Jade-Server found nobody: looks for the way again, opens the bridge if it was dead, and returns the
+     * address to try once more. Jellyfin answering directly (at home, or through a VPN) says nothing about the bridge.
+     * Runs in the app's scope: it goes on if the screen that asked is closed.
+     */
+    private suspend fun reopenBridge(): String? = scope.async {
+        val info = jadeServer.bridgeInfo
+        val home = homeSession
+        val serverHome = jadeServer.link?.baseUrl
+        if (!hasNetwork || info == null || home == null || serverHome == null) return@async null
+        val before = bridge.serverUrl
+        val url = routeJadeServer(info, home, serverHome) ?: return@async null
+        // A new tunnel has new local addresses: Jellyfin and the downloads must follow it.
+        scope.launch {
+            bridge.settled()
+            if (bridge.isOpen && bridge.serverUrl != before) checkRoute()
+        }
+        url
+    }.await()
+
     private suspend fun updateRoute() {
         val home = homeSession ?: return
         if (!hasNetwork) return
-        // Jade-Server: always through iroh once paired (the address of the NAS no longer matters).
         val info = jadeServer.bridgeInfo
         val serverHome = jadeServer.link?.baseUrl
-        if (info != null && serverHome != null) {
-            jadeServer.useBridge(if (bridge.open(info, home.baseUrl, serverHome)) bridge.serverUrl else null)
-        }
+        if (info != null && serverHome != null) routeJadeServer(info, home, serverHome)
+        if (jellyfinRoute == JellyfinRoute.BRIDGE) bridge.settled()
         val viaBridge = when {
             jellyfinRoute == JellyfinRoute.BRIDGE && bridge.isOpen -> true
             !home.homeIsUnknown && answers(home.baseUrl) -> false
-            bridge.isOpen -> true
-            else -> return
+            else -> {
+                bridge.settled()
+                if (!bridge.isOpen) return
+                true
+            }
         }
         val target = if (viaBridge) bridge.jellyfinUrl ?: home.baseUrl else home.baseUrl
         if (session?.baseUrl == target && jellyfinViaBridge == viaBridge && !serverUnreachable) return
@@ -822,7 +909,7 @@ class AppModel(private val context: Context) {
 
     // region Pairing Jade-Server
 
-    /** "Abbina": the Jade-Server found on the home network. Signs in, receives the bridge, then talks to it only through iroh. */
+    /** "Abbina": the Jade-Server found on the home network. Signs in, receives the bridge, then finds the best way to it. */
     suspend fun pairJadeServer(url: String) {
         jadeServer.connectTo(url)
         routeJob?.cancel(); routeJob = null
@@ -1001,8 +1088,10 @@ class AppModel(private val context: Context) {
     // endregion
 
     companion object {
+        /** For the lock screen and the guests of a Jam. */
+        private const val COVER_PIXELS = 600
         private const val SESSION_KEY = "jellyfin.session"
-        /** There is no address to keep for Jade-Server: every call goes through iroh. */
+        /** Paired with the QR: Jade-Server's home address is not known. */
         private const val SERVER_STAND_IN = "http://jade-server.iroh"
         private const val ROUTE_KEY = "jade.connection.route"
         const val RELAY_KEY = "jam.relay"

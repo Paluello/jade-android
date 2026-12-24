@@ -106,6 +106,10 @@ class PlayerModel(private val context: Context, private val settings: Settings) 
     /** "Avanti" works at the end of the queue when repeating it. */
     val canGoNext: Boolean get() = hasNext || (repeatMode == RepeatMode.ALL && queue.isNotEmpty())
 
+    /** The cover for the lock screen: what is on the device now, and the right one, from Jellyfin if needed. */
+    var coverOnDevice: (Album) -> File? = { null }
+    var cover: suspend (Album) -> File? = { null }
+
     var onPlayFinished: () -> Unit = {}
     var onNeedSuggestions: () -> Unit = {}
     var onToggleLike: () -> Unit = {}
@@ -222,14 +226,13 @@ class PlayerModel(private val context: Context, private val settings: Settings) 
         val item = exo.currentMediaItem ?: return
         val position = exo.currentPosition
         val playing = exo.playWhenReady
-        val artwork = currentAlbum?.let { Uri.parse(JellyfinUrls.image(newSession, it.id, it.imageTag, 600)) }
         val updated = item.buildUpon()
             .setUri(Uri.parse(JellyfinUrls.audioStream(newSession, deviceId, track.id)))
-            .setMediaMetadata(item.mediaMetadata.buildUpon().setArtworkUri(artwork).build())
             .build()
         resetWatch()
         exo.setMediaItem(updated, position)
         exo.prepare()
+        loadArtwork()
         if (playing) exo.play()
     }
 
@@ -426,7 +429,6 @@ class PlayerModel(private val context: Context, private val settings: Settings) 
             currentLiked = (library?.dao?.track(track.id) ?: track).isFavorite
             isLocal = local != null
             val uri = local?.let { Uri.fromFile(it) } ?: Uri.parse(JellyfinUrls.audioStream(s, deviceId, track.id))
-            val artwork = album?.let { Uri.parse(JellyfinUrls.image(s, it.id, it.imageTag, 600)) }
             val item = MediaItem.Builder()
                 .setMediaId(track.id)
                 .setUri(uri)
@@ -437,7 +439,7 @@ class PlayerModel(private val context: Context, private val settings: Settings) 
                         .setTitle(track.name)
                         .setArtist(track.artistLine)
                         .setAlbumTitle(album?.name)
-                        .setArtworkUri(artwork)
+                        .setArtworkUri(album?.let(coverOnDevice)?.let(Uri::fromFile))
                         .setIsPlayable(true)
                         .setIsBrowsable(false)
                         .build()
@@ -446,8 +448,23 @@ class PlayerModel(private val context: Context, private val settings: Settings) 
             exo.setMediaItem(item)
             exo.prepare()
             if (autoplay) exo.play()
+            loadArtwork()
             beginPlay(track)
             if (shuffleMode == ShuffleMode.SMART && upcomingSuggestions < 2) onNeedSuggestions()
+        }
+    }
+
+    /** The right cover on the lock screen, once it is here. Until then there is what was on the device. */
+    private fun loadArtwork() {
+        val album = currentAlbum ?: return
+        val trackId = current?.id ?: return
+        scope.launch {
+            val artwork = Uri.fromFile(cover(album) ?: return@launch)
+            val item = exo.currentMediaItem ?: return@launch
+            if (item.mediaId != trackId || item.mediaMetadata.artworkUri == artwork) return@launch
+            // Same song at the same address: the player only takes the new cover, the music goes on.
+            exo.replaceMediaItem(exo.currentMediaItemIndex, item.buildUpon()
+                .setMediaMetadata(item.mediaMetadata.buildUpon().setArtworkUri(artwork).build()).build())
         }
     }
 
