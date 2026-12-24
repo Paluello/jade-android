@@ -1,9 +1,7 @@
 --------- beginning of system
-12-24 17:02:02.278   522  3225 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+12-24 17:30:30.845   521  3485 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
 --------- beginning of main
-12-24 17:02:05.598  1640  1928 E HwDetectorWithState: a: 3
-12-24 17:02:05.685   399   399 E BpTransactionCompletedListener: Failed to transact (-32)
-12-24 17:02:09.419   522  3225 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
-12-24 17:02:12.868  1640  1977 E HwDetectorWithState: a: 3
-12-24 17:02:12.918   399   399 E BpTransactionCompletedListener: Failed to transact (-32)
-12-24 17:02:16.758   522  3225 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+12-24 17:30:35.222   403   403 E BpTransactionCompletedListener: Failed to transact (-32)
+12-24 17:30:38.842   521  3485 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+12-24 17:30:43.034   403   403 E BpTransactionCompletedListener: Failed to transact (-32)
+12-24 17:30:46.601   521  3485 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
