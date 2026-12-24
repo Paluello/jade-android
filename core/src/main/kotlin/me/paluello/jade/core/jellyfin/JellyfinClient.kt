@@ -51,7 +51,9 @@ class JellyfinClient(
             "EnableTotalRecordCount" to "true",
             "EnableUserData" to "true",
         )
-        if (minDateLastSaved != null) query += "MinDateLastSaved" to JellyfinDate.format(minDateLastSaved)
+        // Not `MinDateLastSaved`: Jellyfin 10.9 and 10.10 answer 500 to it (its SQL parameter is bound
+        // under the wrong name). This one filters on the same date, in those versions and in 10.11.
+        if (minDateLastSaved != null) query += "MinDateLastSavedForUser" to JellyfinDate.format(minDateLastSaved)
         if (kind == ItemKind.ARTIST) return get("Artists/AlbumArtists", query, ITEM_PAGE_TIMEOUT)
         query += "IncludeItemTypes" to kind.raw
         query += "Recursive" to "true"
