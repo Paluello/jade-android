@@ -233,7 +233,7 @@ val ConnectionState.icon: ImageVector
 /** The second line under the state, in words. */
 val connectionDetail: String
     get() = when (val state = model.connection) {
-        ConnectionState.Home -> model.bridge.path?.let { tr("Tutto diretto · Jade-Server %s ms", it.rttMs) } ?: tr("Sulla rete di casa, tutto diretto")
+        ConnectionState.Home -> model.bridge.path?.takeIf { !model.jadeServer.isDirect }?.let { tr("Tutto diretto · Jade-Server %s ms", it.rttMs) } ?: tr("Sulla rete di casa, tutto diretto")
         is ConnectionState.AwayDirect -> tr("Tramite Jade-Server · diretto, %s ms", state.ms)
         is ConnectionState.AwayRelay -> tr("Tramite Jade-Server · relay, %s ms", state.ms)
         ConnectionState.Connecting -> tr("Cerco Jellyfin, poi Jade-Server")

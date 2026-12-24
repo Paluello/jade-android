@@ -44,13 +44,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
 import me.paluello.jade.AppModel
 import me.paluello.jade.core.i18n.tr
@@ -61,6 +59,7 @@ import me.paluello.jade.data.Track
 import me.paluello.jade.ui.AlbumGrid
 import me.paluello.jade.ui.Artwork
 import me.paluello.jade.ui.CollectionMoreButton
+import me.paluello.jade.ui.CoverImage
 import me.paluello.jade.ui.DemoArt
 import me.paluello.jade.ui.DownloadButton
 import me.paluello.jade.ui.EmptyState
@@ -148,9 +147,7 @@ fun ArtistDetailScreen(artist: Artist) {
             // Hero: the photo fills the width; the name sits on it, play buttons beside.
             Box(Modifier.fillMaxWidth().height(380.dp).background(Color(0xFF1F1F1F)), contentAlignment = Alignment.BottomStart) {
                 if (model.isDemo) DemoArt(artist.id) else Icon(Icons.Filled.Mic, null, tint = Color.White.copy(alpha = 0.3f), modifier = Modifier.size(60.dp).align(Alignment.Center))
-                model.coverUrl(artist.id, artist.imageTag, 1200)?.let {
-                    AsyncImage(model = it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                }
+                CoverImage(artist.id, artist.imageTag, 1200)
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 0.75f to Color.Black.copy(alpha = 0.15f), 1f to Color.Black.copy(alpha = 0.85f))))
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 18.dp), verticalAlignment = Alignment.Bottom) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {

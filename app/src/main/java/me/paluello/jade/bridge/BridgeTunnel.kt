@@ -17,9 +17,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import me.paluello.jade.core.http.OkHttpTransport
 import me.paluello.jade.core.i18n.tr
 import me.paluello.jade.core.server.BridgeInfo
 import me.paluello.jade.core.server.JadeBridge
+import me.paluello.jade.core.server.JadeServerClient
 import me.paluello.jade.core.server.JadeServerError
 import java.io.InputStream
 import java.io.OutputStream
@@ -48,6 +50,16 @@ class BridgeTunnel(private val info: BridgeInfo, private val relay: String?) {
     suspend fun start(): Map<JadeBridge.Target, Int> = withContext(Dispatchers.IO) {
         link.connection()
         JadeBridge.Target.entries.associateWith { listen(it) }
+    }
+
+    /**
+     * Whether Jade-Server really answers at the other end. Android can cut the sockets of an app left in the
+     * background, and iroh can lose its way after a change of network, with nothing to say so: the only way
+     * to know is to ask. [server] is the local address that stands for Jade-Server.
+     */
+    suspend fun answers(server: String): Boolean {
+        val listening = synchronized(sockets) { sockets.isNotEmpty() && sockets.none { it.isClosed } }
+        return listening && JadeServerClient(server, transport = OkHttpTransport(), timeoutSeconds = 8).isAnswering()
     }
 
     suspend fun stop() {

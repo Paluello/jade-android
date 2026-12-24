@@ -68,6 +68,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
@@ -101,6 +102,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import me.paluello.jade.AppModel
 import me.paluello.jade.JadeApp
+import me.paluello.jade.core.covers.CoverRef
 import me.paluello.jade.core.i18n.tr
 import me.paluello.jade.core.logic.Format
 import me.paluello.jade.data.Album
@@ -108,6 +110,7 @@ import me.paluello.jade.data.Download
 import me.paluello.jade.data.Library
 import me.paluello.jade.data.Track
 import me.paluello.jade.downloads.DownloadManager
+import java.io.File
 
 val model: AppModel get() = JadeApp.model
 
@@ -227,10 +230,23 @@ fun Artwork(itemId: String?, tag: String?, modifier: Modifier = Modifier, corner
         contentAlignment = Alignment.Center,
     ) {
         if (model.isDemo) DemoArt(id) else Icon(Icons.Filled.MusicNote, null, tint = Color.White.copy(alpha = 0.6f))
-        val url = model.coverUrl(itemId, tag, pixelSize)
-        if (url != null) {
-            AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        }
+        CoverImage(itemId, tag, pixelSize)
+    }
+}
+
+/** An image of the library filling the space it is given, from the device (see CoverLibrary); nothing while there is none. */
+@Composable
+fun CoverImage(itemId: String?, tag: String?, pixels: Int) {
+    if (itemId == null || model.isDemo) return
+    val covers = model.covers
+    val ref = CoverRef(itemId, tag)
+    // What is on the device shows at once, even if smaller or older; the right one goes over it when it is here.
+    val early = remember(itemId) { covers.closest(ref, pixels) }
+    var right by remember(itemId) { mutableStateOf<File?>(null) }
+    // Asks again when Jellyfin is back or is reached another way.
+    LaunchedEffect(ref, pixels, model.isOffline, model.session?.baseUrl) { covers.file(ref, pixels)?.let { right = it } }
+    for (file in listOfNotNull(early, right).distinct()) {
+        AsyncImage(model = file, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
     }
 }
 

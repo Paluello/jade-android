@@ -40,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -52,7 +53,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import me.paluello.jade.AppModel.JellyfinRoute
 import me.paluello.jade.BuildConfig
 import me.paluello.jade.bridge.BridgeModel
@@ -136,7 +140,7 @@ fun ConnectionPage() {
             SettingsRow("Jellyfin", Icons.Filled.MusicNote, Blue, subtitle = if (model.homeIsUnknown) tr("Indirizzo di casa non ancora trovato") else model.homeServerAddress,
                 value = if (model.jellyfinViaBridge) tr("Tramite Jade-Server") else if (model.isOffline) tr("Non raggiungibile") else tr("Diretto"))
             SettingsRow("Jade-Server", Icons.Filled.Storage, Jade, iconColor = Color.Black,
-                subtitle = if (server.isConnected) tr("Abbinato, tramite iroh") else tr("Non abbinato"), value = serverRoute())
+                subtitle = if (!server.isConnected) tr("Non abbinato") else if (server.isDirect) tr("Abbinato") else tr("Abbinato, tramite iroh"), value = serverRoute())
         }
         if (model.homeIsUnknown) HomeAddressGroup()
         if (server.bridgeInfo != null) {
@@ -209,6 +213,7 @@ private fun HomeAddressGroup() {
 
 private fun serverRoute(): String {
     if (!model.jadeServer.isConnected) return "—"
+    if (model.jadeServer.isDirect) return tr("Diretto")
     model.bridge.path?.let { return "iroh · ${it.text}" }
     return when (model.bridge.state) {
         BridgeModel.State.Connecting -> tr("Mi collego…")
@@ -266,10 +271,18 @@ fun DownloadsPage() {
     val downloads = model.downloads
     var wifiOnly by remember { mutableStateOf(downloads.wifiOnly) }
     var confirmsDelete by remember { mutableStateOf(false) }
+    // They may be coming down while the page is open.
+    val coverBytes by produceState(0L) {
+        while (true) {
+            value = withContext(Dispatchers.IO) { model.covers.store.bytes }
+            delay(1_000)
+        }
+    }
     SettingsPage(tr("Download")) {
-        SettingsGroup {
+        SettingsGroup(footer = tr("Le copertine della libreria si salvano da sole sul telefono quando sei in Wi-Fi, così si vedono anche senza connessione.")) {
             LabeledRow(tr("Spazio usato"), Format.bytes(downloads.downloadedBytes))
             LabeledRow(tr("Brani scaricati"), "${downloads.doneCount}")
+            LabeledRow(tr("Copertine"), Format.bytes(coverBytes))
         }
         if (downloads.activeCount > 0 || downloads.failedCount > 0) {
             SettingsGroup(tr("Adesso")) {
@@ -310,19 +323,19 @@ fun JadeServerPage() {
     var confirmsDisconnect by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { server.refreshHealth() }
     val state = model.bridge.state
-    val title = when (state) {
+    val title = if (server.isDirect) tr("Abbinato") else when (state) {
         is BridgeModel.State.Open -> tr("Abbinato")
         BridgeModel.State.Connecting -> tr("Mi collego…")
         is BridgeModel.State.Failed -> tr("Non risponde")
         BridgeModel.State.Closed -> if (server.bridgeInfo == null) tr("Collegato") else tr("Abbinato")
     }
-    val color = when (state) {
+    val color = if (server.isDirect) (if (server.health == null) StatusOrange else StatusGreen) else when (state) {
         is BridgeModel.State.Open, BridgeModel.State.Closed -> if (server.health == null) StatusOrange else StatusGreen
         BridgeModel.State.Connecting -> Color.Gray
         is BridgeModel.State.Failed -> StatusOrange
     }
     val version = server.health?.let { tr(" · versione %s", it.version) } ?: ""
-    val detail = model.bridge.path?.let { "iroh · ${it.text}$version" }
+    val detail = if (server.isDirect) tr("Diretto") + version else model.bridge.path?.let { "iroh · ${it.text}$version" }
         ?: (state as? BridgeModel.State.Failed)?.message
         ?: if (server.bridgeInfo == null) tr("Con l'indirizzo di casa%s", version) else "iroh$version"
 

@@ -6,11 +6,34 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
+import me.paluello.jade.core.covers.CoverRef
 import java.time.Instant
 
 /** Every query behind Home, Search, Library, downloads and plays. The UI reads the library only from here. */
 @Dao
 interface LibraryDao {
+    // region Covers
+
+    /** Everything in the library that has an image: what the covers kept on the device follow. */
+    @Query("SELECT id AS itemId, imageTag AS tag FROM album WHERE imageTag IS NOT NULL ORDER BY sortName")
+    suspend fun albumCovers(): List<CoverRef>
+
+    @Query("SELECT id AS itemId, imageTag AS tag FROM playlist WHERE imageTag IS NOT NULL ORDER BY sortName")
+    suspend fun playlistCovers(): List<CoverRef>
+
+    @Query("SELECT id AS itemId, imageTag AS tag FROM artist WHERE imageTag IS NOT NULL ORDER BY sortName")
+    suspend fun artistCovers(): List<CoverRef>
+
+    /** The albums of the songs downloaded or on their way. */
+    @Query(
+        """SELECT id AS itemId, imageTag AS tag FROM album WHERE imageTag IS NOT NULL AND id IN (
+            SELECT track.albumId FROM track JOIN download ON download.trackId = track.id)
+        ORDER BY sortName"""
+    )
+    suspend fun downloadedCovers(): List<CoverRef>
+
+    // endregion
+
     // region Artists
 
     @Query("SELECT * FROM artist WHERE rowid IN (SELECT MIN(rowid) FROM artist GROUP BY COALESCE(nameKey, id)) ORDER BY sortName")

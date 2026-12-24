@@ -452,12 +452,12 @@ private fun SetupDone(onClose: () -> Unit) {
             SetupHero(Icons.Filled.Check, StatusGreen)
             Text(tr("Abbinato"), fontSize = 30.sp, fontWeight = FontWeight.Bold)
             Text(
-                if (paired) tr("Da ora Jade raggiunge Jade-Server con iroh, a casa e fuori. Se cambia l'indirizzo del NAS non devi fare niente.")
+                if (paired) tr("Da ora Jade raggiunge Jade-Server da sola: direttamente a casa, con iroh fuori. Se cambia l'indirizzo del NAS non devi fare niente.")
                 else tr("Jade-Server è collegato. Per usarlo fuori casa aggiornalo alla 1.5 o più recente."),
                 color = Secondary, textAlign = TextAlign.Center,
             )
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0xFF1C1C1E))) {
-                DoneRow(tr("Strada"), model.bridge.path?.let { "iroh · ${it.text}" } ?: if (model.bridge.isOpen) "iroh" else tr("Rete di casa"))
+                DoneRow(tr("Strada"), if (model.jadeServer.isDirect) tr("Diretto") else model.bridge.path?.let { "iroh · ${it.text}" } ?: if (model.bridge.isOpen) "iroh" else tr("Rete di casa"))
                 Box(Modifier.fillMaxWidth().padding(start = 16.dp).height(0.5.dp).background(Color(0xFF38383A)))
                 DoneRow(tr("Fuori casa"), if (paired) tr("Pronto") else tr("Non ancora"))
             }

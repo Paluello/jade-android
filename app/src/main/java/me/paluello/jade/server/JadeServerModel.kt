@@ -8,6 +8,7 @@ import me.paluello.jade.core.http.HttpTransport
 import me.paluello.jade.core.jellyfin.JellyfinSession
 import me.paluello.jade.core.server.BridgeInfo
 import me.paluello.jade.core.server.DemoServerTransport
+import me.paluello.jade.core.server.DirectWay
 import me.paluello.jade.core.server.HiddenSuggestion
 import me.paluello.jade.core.server.MixDetail
 import me.paluello.jade.core.server.MixOptions
@@ -27,6 +28,8 @@ import me.paluello.jade.core.server.PlaysSummary
 import me.paluello.jade.core.server.RequestSummary
 import me.paluello.jade.core.server.ServerHealth
 import me.paluello.jade.core.server.SuggestionList
+import me.paluello.jade.core.server.directCandidates
+import me.paluello.jade.core.server.findDirect
 import me.paluello.jade.data.SecretStore
 import kotlinx.serialization.json.Json
 
@@ -55,8 +58,15 @@ class JadeServerModel(
 
     /** How to reach the server through iroh (server 1.5+), from GET /bridge or from pairing with a code. */
     var bridgeInfo by mutableStateOf<BridgeInfo?>(null); private set
-    /** The local address that stands for Jade-Server inside the iroh tunnel (see BridgeModel). */
+    /**
+     * Where a paired Jade-Server is called now: directly, or at the bridge's local address (see BridgeModel).
+     * Null: the saved address.
+     */
     var bridgeUrl by mutableStateOf<String?>(null); private set
+    /** Paired and reached without iroh: on the home network or through a VPN. */
+    var isDirect by mutableStateOf(false); private set
+    /** Puts the way to the server back in order when a call finds nobody (see `AppModel.reopenBridge`). */
+    var reopenBridge: (suspend () -> String?)? = null
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -82,8 +92,15 @@ class JadeServerModel(
         bridgeInfo = info
     }
 
-    /** Paired through iroh: every call goes through the bridge; null goes back to the saved address. */
-    fun useBridge(url: String?) { bridgeUrl = url }
+    /** The way for every call from now on; null goes back to the saved address. */
+    fun useBridge(url: String?, direct: Boolean = false) {
+        bridgeUrl = url
+        isDirect = direct && url != null
+    }
+
+    /** The paired Jade-Server at an address of its own, without iroh. */
+    suspend fun findDirect(info: BridgeInfo, saved: String, jellyfin: String?): DirectWay? =
+        JadeServerClient.findDirect(JadeServerClient.directCandidates(saved, jellyfin), info.token, transport)
 
     /** At home, asks for the bridge (server 1.5+) so the next calls can go through iroh. */
     suspend fun refreshBridge() {
@@ -92,7 +109,9 @@ class JadeServerModel(
         if (info.isUsable) saveBridge(info)
     }
 
-    val client: JadeServerClient? get() = link?.let { JadeServerClient(it.copy(baseUrl = bridgeUrl ?: it.baseUrl), transport) }
+    val client: JadeServerClient? get() = link?.let {
+        JadeServerClient(bridgeUrl ?: it.baseUrl, it.token, transport, recover = if (bridgeInfo == null) null else reopenBridge)
+    }
 
     /** Looks for Jade-Server on the same machine as Jellyfin (port 8484). */
     suspend fun discover() {
@@ -142,7 +161,7 @@ class JadeServerModel(
         secrets.delete(KEY)
         secrets.delete(BRIDGE_KEY)
         bridgeInfo = null
-        bridgeUrl = null
+        useBridge(null)
         link = null
         health = null
         summary = RequestSummary()
@@ -189,8 +208,16 @@ class JadeServerModel(
     /** Sends finished plays to the server, signing in again if needed. */
     suspend fun sendPlays(plays: List<PlayUpload>) { perform { it.sendPlays(plays) } }
 
+    /** Runs a call for the screens, with errors that suit how the server is reached. */
+    suspend fun <T> perform(call: suspend (JadeServerClient) -> T): T = try {
+        signedIn(call)
+    } catch (e: JadeServerError.Unreachable) {
+        // Paired: it is reached from any network, so "the same network" would be wrong advice.
+        throw if (bridgeInfo != null) JadeServerError.PairedUnreachable else e
+    }
+
     /** Runs a call; if the server's access expired, signs in again with the Jellyfin session and retries once. */
-    suspend fun <T> perform(call: suspend (JadeServerClient) -> T): T {
+    private suspend fun <T> signedIn(call: suspend (JadeServerClient) -> T): T {
         val c = client ?: throw JadeServerError.Unauthorized
         return try {
             call(c)
